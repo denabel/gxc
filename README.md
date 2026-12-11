@@ -35,7 +35,7 @@ coverage](https://codecov.io/gh/denabel/gxc/graph/badge.svg)](https://app.codeco
 > ``` r
 > install.packages(c("curl", "blosc", "jsonlite"))
 >
-> link_daily(
+> gxc::link_daily(
 >   survey,
 >   indicator = "2m_temperature",
 >   catalogue = "arco-era5-land-daily",
@@ -76,7 +76,7 @@ pak::pak("denabel/gxc")
 - **DWD** data need no registration.
 - **ERA5** data need a free account at the [Copernicus Climate Data
   Store](https://cds.climate.copernicus.eu/). Store your API key once
-  with `set_api_key("ecmwfr")`.
+  with `gxc::set_api_key("ecmwfr")`.
 
 ## Example
 
@@ -88,44 +88,47 @@ interview?
 library(gxc)
 library(sf)
 
-set.seed(1)
-survey <- st_as_sf(
+survey <- 
   data.frame(
     id   = 1:200,
     lon  = runif(200, 6.5, 14.5),
     lat  = runif(200, 47.8, 54.5),
     date = as.Date("2019-07-01") + sample(0:61, 200, replace = TRUE)
-  ),
-  coords = c("lon", "lat"), crs = 4326
-)
+  ) |> 
+  sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
 
-result <- link_daily(
-  survey,
-  indicator = "air_temperature_mean",
-  catalogue = "dwd-hyras-daily",
-  verbose   = FALSE
-)
+result <- 
+  gxc::link_daily(
+    survey,
+    indicator = "air_temperature_mean",
+    catalogue = "dwd-hyras-daily",
+    verbose   = FALSE
+  )
 
-result[, c("id", "date", ".study", ".unit")]
-#> Simple feature collection with 200 features and 4 fields
+result
+#> Simple feature collection with 200 features and 18 fields
 #> Geometry type: POINT
 #> Dimension:     XY
-#> Bounding box:  xmin: 6.604621 ymin: 47.98617 xmax: 14.44147 ymax: 54.47372
+#> Bounding box:  xmin: 6.53001 ymin: 47.82968 xmax: 14.4864 ymax: 54.48071
 #> Geodetic CRS:  WGS 84
-#> # A tibble: 200 × 5
-#>       id date       .study .unit            geometry
-#>    <int> <date>      <dbl> <chr>         <POINT [°]>
-#>  1     1 2019-08-14   17.3 degC   (8.624069 49.5923)
-#>  2     2 2019-08-02   19.1 degC  (9.476991 49.26492)
-#>  3     3 2019-07-19   19.3 degC  (11.08283 51.26254)
-#>  4     4 2019-07-26   NA   degC  (13.76566 49.60197)
-#>  5     5 2019-07-23   26.2 degC  (8.113455 49.01383)
-#>  6     6 2019-07-04   16.5 degC  (13.68712 51.27446)
-#>  7     7 2019-07-16   16   degC   (14.0574 51.57065)
-#>  8     8 2019-08-18   24   degC  (11.78638 48.66535)
-#>  9     9 2019-07-27   20.6 degC  (11.53291 49.51766)
-#> 10    10 2019-08-26   24.1 degC   (6.99429 52.61017)
+#> # A tibble: 200 × 19
+#>       id date       .study .baseline .result .indicator        .unit .resolution
+#>    <int> <date>      <dbl>     <dbl>   <dbl> <chr>             <chr> <chr>      
+#>  1     1 2019-08-30   17.5        NA      NA air_temperature_… degC  1 km x 1 km
+#>  2     2 2019-07-13   15.8        NA      NA air_temperature_… degC  1 km x 1 km
+#>  3     3 2019-08-24   NA          NA      NA air_temperature_… degC  1 km x 1 km
+#>  4     4 2019-07-25   NA          NA      NA air_temperature_… degC  1 km x 1 km
+#>  5     5 2019-08-12   NA          NA      NA air_temperature_… degC  1 km x 1 km
+#>  6     6 2019-08-11   19.3        NA      NA air_temperature_… degC  1 km x 1 km
+#>  7     7 2019-07-09   14.6        NA      NA air_temperature_… degC  1 km x 1 km
+#>  8     8 2019-07-24   25.3        NA      NA air_temperature_… degC  1 km x 1 km
+#>  9     9 2019-08-05   18.5        NA      NA air_temperature_… degC  1 km x 1 km
+#> 10    10 2019-08-14   NA          NA      NA air_temperature_… degC  1 km x 1 km
 #> # ℹ 190 more rows
+#> # ℹ 11 more variables: .time_unit <chr>, .result_unit <chr>, .study_fun <chr>,
+#> #   .baseline_fun <chr>, .baseline_years <chr>, .time_span <dbl>,
+#> #   .time_lag <dbl>, .buffer <dbl>, .downsample_factor <dbl>, .source <chr>,
+#> #   geometry <POINT [°]>
 ```
 
 `.study` holds the linked value, `.unit` its unit. Locations outside
@@ -149,7 +152,7 @@ The same call works worldwide with ERA5-Land, for example comparing the
 30 days before each interview with the same days in 1991 to 2020:
 
 ``` r
-link_daily(
+gxc::link_daily(
   survey,
   indicator = "2m_temperature",
   catalogue = "arco-era5-land-daily",
