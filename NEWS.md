@@ -460,6 +460,19 @@ sharing some years, like 1961–1990 and 1981–2010 — reuses whichever
 individual files it has in common instead of re-reading them, even though the
 two file sets as a whole are different cache entries.
 
+### Indicator metadata (`lookup()`)
+
+`lookup()` now shows, for each catalogue that provides an indicator, its
+temporal and spatial resolution, coverage, available daily statistics and
+the unit of the returned values, with a note on what values of accumulated
+indicators represent. The element `details` holds the same information as a
+dataframe with one row per catalogue. `gxc_indicators()` lists all
+indicators by catalogue.
+
+```r
+lookup("total_precipitation")
+```
+
 ## Bug fixes
 
 - Fixed observations at the edge of the data being dropped (`NA`) for the
@@ -634,6 +647,17 @@ two file sets as a whole are different cache entries.
   median`/`sd`, `utils::capture.output`/`download.file`) that `R CMD
   check` flagged as missing.
 
+## Documentation
+
+- The README is shortened to installation, data access and a short example.
+- New vignettes: `vignette("gxc")` (getting started),
+  `vignette("choosing-data")` (indicators and catalogues),
+  `vignette("time-windows-and-baselines")`, `vignette("era5")`,
+  `vignette("arco")`, `vignette("dwd")` and `vignette("large-datasets")`
+  (caching, parallel processing and speed). Vignettes that download data are
+  precomputed (`vignettes/src/precompile.R`), so building the package needs
+  no API key and no network access.
+
 ## Breaking changes
 
 The output column names have changed. Code that referenced `.linked`,
@@ -696,6 +720,8 @@ downloads these data again.
 - New `.resolve_baseline_fun()` resolves string or function arguments for
   `baseline_fun` and `study_fun`.
 - New `.resolve_months()` handles year-boundary logic for explicit month windows.
+- New `.catalogue_grid()` returns the grid spacing of a catalogue (0.25°
+  for ERA5 single levels, 0.1° otherwise); request extents are snapped to it.
 - New `.catalogue_source()` derives the data source (`"era5"` or `"dwd"`) from
   the catalogue name, enabling dispatch to the correct requester.
 - New `.catalogue_citation()` generates dynamic citation strings with ERA5 DOIs
