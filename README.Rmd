@@ -47,7 +47,7 @@ knitr::opts_chunk$set(
 > ``` r
 > install.packages(c("curl", "blosc", "jsonlite"))
 >
-> gxc::link_daily(
+> link_daily(
 >   survey,
 >   indicator = "2m_temperature",
 >   catalogue = "arco-era5-land-daily",
@@ -56,8 +56,9 @@ knitr::opts_chunk$set(
 > )
 > ```
 >
-> Currently available: `2m_temperature` and `total_precipitation` (use
-> `statistic = "daily_sum"` for daily totals). The catalogue uses your
+> It provides 20 indicators, including temperature, precipitation, snow,
+> soil moisture, wind and radiation (use `statistic = "daily_sum"` for
+> daily totals of accumulated variables). The catalogue uses your
 > regular CDS API key. As an experimental feature, its interface and
 > caching may still change, and the most recent few days are not yet
 > available. See `vignette("arco", package = "gxc")`.
@@ -99,25 +100,25 @@ interview?
 library(gxc)
 library(sf)
 
-survey <- 
+set.seed(1)
+survey <- st_as_sf(
   data.frame(
     id   = 1:200,
     lon  = runif(200, 6.5, 14.5),
     lat  = runif(200, 47.8, 54.5),
     date = as.Date("2019-07-01") + sample(0:61, 200, replace = TRUE)
-  ) |> 
-  sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
+  ),
+  coords = c("lon", "lat"), crs = 4326
+)
 
-survey
+result <- link_daily(
+  survey,
+  indicator = "air_temperature_mean",
+  catalogue = "dwd-hyras-daily",
+  verbose   = FALSE
+)
 
-result <- 
-  gxc::link_daily(
-    survey,
-    indicator = "air_temperature_mean",
-    catalogue = "dwd-hyras-daily"
-  )
-
-result
+result[, c("id", "date", ".study", ".unit")]
 ```
 
 `.study` holds the linked value, `.unit` its unit. Locations outside
@@ -131,17 +132,15 @@ ggplot(result[!is.na(result$.study), ]) +
   geom_sf(aes(colour = .study)) +
   scale_colour_viridis_c() +
   theme_void() +
-  labs(
-    colour = "Mean temperature (°C)",
-    title  = "Daily mean temperature on the interview day"
-  )
+  labs(colour = "Mean temperature (°C)",
+       title  = "Daily mean temperature on the interview day")
 ```
 
 The same call works worldwide with ERA5-Land, for example comparing the 30
-days before each interview with the same days in 1961 to 1990:
+days before each interview with the same days in 1991 to 2020:
 
 ```r
-gxc::link_daily(
+link_daily(
   survey,
   indicator = "2m_temperature",
   catalogue = "arco-era5-land-daily",

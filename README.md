@@ -35,7 +35,7 @@ coverage](https://codecov.io/gh/denabel/gxc/graph/badge.svg)](https://app.codeco
 > ``` r
 > install.packages(c("curl", "blosc", "jsonlite"))
 >
-> gxc::link_daily(
+> link_daily(
 >   survey,
 >   indicator = "2m_temperature",
 >   catalogue = "arco-era5-land-daily",
@@ -44,8 +44,9 @@ coverage](https://codecov.io/gh/denabel/gxc/graph/badge.svg)](https://app.codeco
 > )
 > ```
 >
-> Currently available: `2m_temperature` and `total_precipitation` (use
-> `statistic = "daily_sum"` for daily totals). The catalogue uses your
+> It provides 20 indicators, including temperature, precipitation, snow,
+> soil moisture, wind and radiation (use `statistic = "daily_sum"` for
+> daily totals of accumulated variables). The catalogue uses your
 > regular CDS API key. As an experimental feature, its interface and
 > caching may still change, and the most recent few days are not yet
 > available. See `vignette("arco", package = "gxc")`.
@@ -87,65 +88,44 @@ interview?
 library(gxc)
 library(sf)
 
-survey <- 
+set.seed(1)
+survey <- st_as_sf(
   data.frame(
     id   = 1:200,
     lon  = runif(200, 6.5, 14.5),
     lat  = runif(200, 47.8, 54.5),
     date = as.Date("2019-07-01") + sample(0:61, 200, replace = TRUE)
-  ) |> 
-  sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
+  ),
+  coords = c("lon", "lat"), crs = 4326
+)
 
-survey
-#> Simple feature collection with 200 features and 2 fields
+result <- link_daily(
+  survey,
+  indicator = "air_temperature_mean",
+  catalogue = "dwd-hyras-daily",
+  verbose   = FALSE
+)
+
+result[, c("id", "date", ".study", ".unit")]
+#> Simple feature collection with 200 features and 4 fields
 #> Geometry type: POINT
 #> Dimension:     XY
-#> Bounding box:  xmin: 6.512952 ymin: 47.90115 xmax: 14.49276 ymax: 54.46202
+#> Bounding box:  xmin: 6.604621 ymin: 47.98617 xmax: 14.44147 ymax: 54.47372
 #> Geodetic CRS:  WGS 84
-#> First 10 features:
-#>    id       date                  geometry
-#> 1   1 2019-08-20 POINT (14.00455 52.33371)
-#> 2   2 2019-08-03 POINT (14.22813 48.21127)
-#> 3   3 2019-08-07 POINT (8.630247 53.22258)
-#> 4   4 2019-08-26  POINT (14.34768 47.9424)
-#> 5   5 2019-07-01 POINT (9.468912 50.27793)
-#> 6   6 2019-07-14 POINT (10.05314 53.39417)
-#> 7   7 2019-08-15 POINT (14.08121 48.60492)
-#> 8   8 2019-07-27  POINT (7.165226 52.4587)
-#> 9   9 2019-08-24 POINT (10.97426 48.81143)
-#> 10 10 2019-07-19 POINT (10.55385 53.74303)
-
-result <- 
-  gxc::link_daily(
-    survey,
-    indicator = "air_temperature_mean",
-    catalogue = "dwd-hyras-daily"
-  )
-
-result
-#> Simple feature collection with 200 features and 18 fields
-#> Geometry type: POINT
-#> Dimension:     XY
-#> Bounding box:  xmin: 6.512952 ymin: 47.90115 xmax: 14.49276 ymax: 54.46202
-#> Geodetic CRS:  WGS 84
-#> # A tibble: 200 × 19
-#>       id date       .study .baseline .result .indicator        .unit .resolution
-#>    <int> <date>      <dbl>     <dbl>   <dbl> <chr>             <chr> <chr>      
-#>  1     1 2019-08-20   19          NA      NA air_temperature_… degC  1 km x 1 km
-#>  2     2 2019-08-03   NA          NA      NA air_temperature_… degC  1 km x 1 km
-#>  3     3 2019-08-07   17.8        NA      NA air_temperature_… degC  1 km x 1 km
-#>  4     4 2019-08-26   NA          NA      NA air_temperature_… degC  1 km x 1 km
-#>  5     5 2019-07-01   21.3        NA      NA air_temperature_… degC  1 km x 1 km
-#>  6     6 2019-07-14   14.6        NA      NA air_temperature_… degC  1 km x 1 km
-#>  7     7 2019-08-15   NA          NA      NA air_temperature_… degC  1 km x 1 km
-#>  8     8 2019-07-27   25.5        NA      NA air_temperature_… degC  1 km x 1 km
-#>  9     9 2019-08-24   19.8        NA      NA air_temperature_… degC  1 km x 1 km
-#> 10    10 2019-07-19   18.6        NA      NA air_temperature_… degC  1 km x 1 km
+#> # A tibble: 200 × 5
+#>       id date       .study .unit            geometry
+#>    <int> <date>      <dbl> <chr>         <POINT [°]>
+#>  1     1 2019-08-14   17.3 degC   (8.624069 49.5923)
+#>  2     2 2019-08-02   19.1 degC  (9.476991 49.26492)
+#>  3     3 2019-07-19   19.3 degC  (11.08283 51.26254)
+#>  4     4 2019-07-26   NA   degC  (13.76566 49.60197)
+#>  5     5 2019-07-23   26.2 degC  (8.113455 49.01383)
+#>  6     6 2019-07-04   16.5 degC  (13.68712 51.27446)
+#>  7     7 2019-07-16   16   degC   (14.0574 51.57065)
+#>  8     8 2019-08-18   24   degC  (11.78638 48.66535)
+#>  9     9 2019-07-27   20.6 degC  (11.53291 49.51766)
+#> 10    10 2019-08-26   24.1 degC   (6.99429 52.61017)
 #> # ℹ 190 more rows
-#> # ℹ 11 more variables: .time_unit <chr>, .result_unit <chr>, .study_fun <chr>,
-#> #   .baseline_fun <chr>, .baseline_years <chr>, .time_span <dbl>,
-#> #   .time_lag <dbl>, .buffer <dbl>, .downsample_factor <dbl>, .source <chr>,
-#> #   geometry <POINT [°]>
 ```
 
 `.study` holds the linked value, `.unit` its unit. Locations outside
@@ -159,19 +139,17 @@ ggplot(result[!is.na(result$.study), ]) +
   geom_sf(aes(colour = .study)) +
   scale_colour_viridis_c() +
   theme_void() +
-  labs(
-    colour = "Mean temperature (°C)",
-    title  = "Daily mean temperature on the interview day"
-  )
+  labs(colour = "Mean temperature (°C)",
+       title  = "Daily mean temperature on the interview day")
 ```
 
 <img src="man/figures/README-example-map-1.png" alt="Map of survey locations in Germany coloured by daily mean temperature on the interview day" width="100%" />
 
 The same call works worldwide with ERA5-Land, for example comparing the
-30 days before each interview with the same days in 1961 to 1990:
+30 days before each interview with the same days in 1991 to 2020:
 
 ``` r
-gxc::link_daily(
+link_daily(
   survey,
   indicator = "2m_temperature",
   catalogue = "arco-era5-land-daily",
