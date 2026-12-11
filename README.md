@@ -97,6 +97,25 @@ survey <-
   ) |> 
   sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
 
+survey
+#> Simple feature collection with 200 features and 2 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.514792 ymin: 47.84472 xmax: 14.47494 ymax: 54.45847
+#> Geodetic CRS:  WGS 84
+#> First 10 features:
+#>    id       date                  geometry
+#> 1   1 2019-08-09 POINT (13.18031 52.66782)
+#> 2   2 2019-07-21 POINT (8.678512 53.89685)
+#> 3   3 2019-08-04  POINT (8.872361 52.6035)
+#> 4   4 2019-08-05 POINT (8.955914 50.65938)
+#> 5   5 2019-07-13  POINT (7.279717 48.1857)
+#> 6   6 2019-07-07 POINT (10.27318 50.42785)
+#> 7   7 2019-08-05 POINT (10.21038 50.73811)
+#> 8   8 2019-08-02 POINT (14.06486 51.82011)
+#> 9   9 2019-07-11 POINT (11.81574 51.98418)
+#> 10 10 2019-08-05 POINT (10.80387 48.79552)
+
 result <- 
   gxc::link_daily(
     survey,
@@ -109,21 +128,21 @@ result
 #> Simple feature collection with 200 features and 18 fields
 #> Geometry type: POINT
 #> Dimension:     XY
-#> Bounding box:  xmin: 6.509698 ymin: 47.81302 xmax: 14.45232 ymax: 54.41019
+#> Bounding box:  xmin: 6.514792 ymin: 47.84472 xmax: 14.47494 ymax: 54.45847
 #> Geodetic CRS:  WGS 84
 #> # A tibble: 200 × 19
 #>       id date       .study .baseline .result .indicator        .unit .resolution
 #>    <int> <date>      <dbl>     <dbl>   <dbl> <chr>             <chr> <chr>      
-#>  1     1 2019-08-02   18.1        NA      NA air_temperature_… degC  1 km x 1 km
-#>  2     2 2019-07-10   17.8        NA      NA air_temperature_… degC  1 km x 1 km
-#>  3     3 2019-08-01   19.1        NA      NA air_temperature_… degC  1 km x 1 km
-#>  4     4 2019-07-05   NA          NA      NA air_temperature_… degC  1 km x 1 km
-#>  5     5 2019-07-14   14.4        NA      NA air_temperature_… degC  1 km x 1 km
-#>  6     6 2019-07-24   25.1        NA      NA air_temperature_… degC  1 km x 1 km
-#>  7     7 2019-07-25   26.8        NA      NA air_temperature_… degC  1 km x 1 km
-#>  8     8 2019-07-25   27          NA      NA air_temperature_… degC  1 km x 1 km
-#>  9     9 2019-08-03   16.3        NA      NA air_temperature_… degC  1 km x 1 km
-#> 10    10 2019-08-07   18.1        NA      NA air_temperature_… degC  1 km x 1 km
+#>  1     1 2019-08-09   21.6        NA      NA air_temperature_… degC  1 km x 1 km
+#>  2     2 2019-07-21   18          NA      NA air_temperature_… degC  1 km x 1 km
+#>  3     3 2019-08-04   19.1        NA      NA air_temperature_… degC  1 km x 1 km
+#>  4     4 2019-08-05   20.6        NA      NA air_temperature_… degC  1 km x 1 km
+#>  5     5 2019-07-13   NA          NA      NA air_temperature_… degC  1 km x 1 km
+#>  6     6 2019-07-07   15.9        NA      NA air_temperature_… degC  1 km x 1 km
+#>  7     7 2019-08-05   19.3        NA      NA air_temperature_… degC  1 km x 1 km
+#>  8     8 2019-08-02   18          NA      NA air_temperature_… degC  1 km x 1 km
+#>  9     9 2019-07-11   18.3        NA      NA air_temperature_… degC  1 km x 1 km
+#> 10    10 2019-08-05   19.3        NA      NA air_temperature_… degC  1 km x 1 km
 #> # ℹ 190 more rows
 #> # ℹ 11 more variables: .time_unit <chr>, .result_unit <chr>, .study_fun <chr>,
 #> #   .baseline_fun <chr>, .baseline_years <chr>, .time_span <dbl>,
