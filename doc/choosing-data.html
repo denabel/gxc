@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Choosing indicators and catalogues</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Choosing indicators and catalogues</h1>
+
+
+
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(gxc)</span></code></pre></div>
+<p>Every call to <code>link_daily()</code> or
+<code>link_monthly()</code> needs two choices: the
+<strong>indicator</strong> (what to measure, e.g., air temperature) and
+the <strong>catalogue</strong> (which dataset to take it from). This
+vignette explains the differences between the catalogues and how to find
+the indicator you need.</p>
+<div id="what-the-catalogues-are" class="section level2">
+<h2>What the catalogues are</h2>
+<p>A catalogue is one specific compilation of indicators. The same
+indicator is often available in several catalogues, which differ in
+where the data come from, how detailed they are and which region they
+cover.</p>
+<p><strong>ERA5</strong> is a <em>reanalysis</em> by the European Centre
+for Medium-Range Weather Forecasts (ECMWF). A weather model is fed with
+past observations from weather stations, satellites, balloons and ships
+to reconstruct the weather of the whole planet for every hour since
+1940. The result has no gaps, also for places without a weather station.
+<strong>ERA5-Land</strong> is a more detailed version for land areas
+only, starting in 1950. It shows finer differences, for example between
+valleys and mountains, but has no values over the sea.</p>
+<p>The <strong>DWD</strong> catalogues are grids produced by the German
+Weather Service from its dense network of weather stations. They are
+very detailed but cover Germany only.</p>
+<table style="width:100%;">
+<colgroup>
+<col width="16%" />
+<col width="16%" />
+<col width="16%" />
+<col width="16%" />
+<col width="16%" />
+<col width="16%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Catalogue</th>
+<th>Data</th>
+<th>Time step</th>
+<th>Grid cell</th>
+<th>Region</th>
+<th>Access</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>derived-era5-land-daily-statistics</code></td>
+<td>ERA5-Land</td>
+<td>day</td>
+<td>~9 km</td>
+<td>land, worldwide</td>
+<td>free account, request queue</td>
+</tr>
+<tr class="even">
+<td><code>arco-era5-land-daily</code> (experimental)</td>
+<td>ERA5-Land</td>
+<td>day</td>
+<td>~9 km</td>
+<td>land, worldwide</td>
+<td>free account, no queue</td>
+</tr>
+<tr class="odd">
+<td><code>derived-era5-single-levels-daily-statistics</code></td>
+<td>ERA5</td>
+<td>day</td>
+<td>~28 km</td>
+<td>worldwide</td>
+<td>free account, request queue</td>
+</tr>
+<tr class="even">
+<td><code>reanalysis-era5-land-monthly-means</code></td>
+<td>ERA5-Land</td>
+<td>month</td>
+<td>~9 km</td>
+<td>land, worldwide</td>
+<td>free account, request queue</td>
+</tr>
+<tr class="odd">
+<td><code>reanalysis-era5-single-levels-monthly-means</code></td>
+<td>ERA5</td>
+<td>month</td>
+<td>~28 km</td>
+<td>worldwide</td>
+<td>free account, request queue</td>
+</tr>
+<tr class="even">
+<td><code>dwd-hyras-daily</code></td>
+<td>DWD</td>
+<td>day</td>
+<td>1 km</td>
+<td>Germany</td>
+<td>none</td>
+</tr>
+<tr class="odd">
+<td><code>dwd-monthly</code></td>
+<td>DWD</td>
+<td>month</td>
+<td>1 km</td>
+<td>Germany</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>The defaults are <code>derived-era5-land-daily-statistics</code> for
+<code>link_daily()</code> and
+<code>reanalysis-era5-land-monthly-means</code> for
+<code>link_monthly()</code>.</p>
+</div>
+<div id="which-catalogue-should-i-use" class="section level2">
+<h2>Which catalogue should I use?</h2>
+<ul>
+<li><strong>Your data are in Germany:</strong> the DWD catalogues give
+the most detailed values and need no registration.</li>
+<li><strong>Daily data elsewhere, or long baselines:</strong>
+<code>&quot;arco-era5-land-daily&quot;</code>. It reads hourly ERA5-Land data
+directly from ECMWF’s cloud storage and computes the daily values
+itself. Its values are identical to
+<code>&quot;derived-era5-land-daily-statistics&quot;</code>, but it avoids the
+request queue of the Copernicus Climate Data Store, where a single
+request can wait for an hour or more. It also offers more indicators,
+such as precipitation. It is still experimental, and the most recent few
+days are not yet available, which is why it is not (yet) the default
+catalogue, e.g., for <code>link_daily()</code>.</li>
+<li><strong>Locations at sea or on small islands, or indicators missing
+in ERA5-Land:</strong> the ERA5 catalogues. ERA5-Land returns no values
+over water.</li>
+<li><strong>Monthly data:</strong> the monthly ERA5 or DWD catalogues.
+They are much smaller to download than a month of daily values.</li>
+</ul>
+<p>The grid cell size limits how local a value can be: every location
+within the same cell gets the same value. With ERA5 at about 28 km, two
+respondents in the same city will usually get identical values. A
+spatial buffer (<code>buffer</code>, in meters) averages over all cells
+around a location and is useful when the exact position is uncertain or
+deliberately coarsened, as is common for survey data.</p>
+</div>
+<div id="finding-an-indicator" class="section level2">
+<h2>Finding an indicator</h2>
+<p><code>gxc</code> uses the original indicator names of the data
+providers, so that results can be traced back to the source.
+<code>gxc_indicators()</code> lists all indicators and their
+catalogues:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>all_indicators <span class="ot">&lt;-</span> gxc<span class="sc">::</span><span class="fu">gxc_indicators</span>()</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>all_indicators</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a><span class="co">#&gt; # A tibble: 65 × 3</span></span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a><span class="co">#&gt;    catalogue                                   source indicator                      </span></span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a><span class="co">#&gt;    &lt;chr&gt;                                       &lt;chr&gt;  &lt;chr&gt;                          </span></span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a><span class="co">#&gt;  1 reanalysis-era5-land-monthly-means          era5   2m_temperature                 </span></span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a><span class="co">#&gt;  2 reanalysis-era5-land-monthly-means          era5   total_precipitation            </span></span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="co">#&gt;  3 reanalysis-era5-land-monthly-means          era5   10m_u_component_of_wind        </span></span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co">#&gt;  4 reanalysis-era5-land-monthly-means          era5   10m_v_component_of_wind        </span></span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co">#&gt;  5 reanalysis-era5-land-monthly-means          era5   leaf_area_index_high_vegetation</span></span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="co">#&gt;  6 reanalysis-era5-land-monthly-means          era5   leaf_area_index_low_vegetation </span></span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="co">#&gt;  7 reanalysis-era5-land-monthly-means          era5   snow_cover                     </span></span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co">#&gt;  8 reanalysis-era5-land-monthly-means          era5   snowfall                       </span></span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt;  9 reanalysis-era5-single-levels-monthly-means era5   2m_temperature                 </span></span>
+<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="co">#&gt; 10 reanalysis-era5-single-levels-monthly-means era5   total_precipitation            </span></span>
+<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a><span class="co">#&gt; # ℹ 55 more rows</span></span></code></pre></div>
+<p>To see which catalogues offer an indicator:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>all_indicators <span class="sc">|&gt;</span> </span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">filter</span>(indicator <span class="sc">==</span> <span class="st">&quot;total_precipitation&quot;</span>)</span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a><span class="co">#&gt; # A tibble: 4 × 3</span></span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a><span class="co">#&gt;   catalogue                                   source indicator          </span></span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;                                       &lt;chr&gt;  &lt;chr&gt;              </span></span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a><span class="co">#&gt; 1 reanalysis-era5-land-monthly-means          era5   total_precipitation</span></span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="co">#&gt; 2 reanalysis-era5-single-levels-monthly-means era5   total_precipitation</span></span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a><span class="co">#&gt; 3 derived-era5-single-levels-daily-statistics era5   total_precipitation</span></span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a><span class="co">#&gt; 4 arco-era5-land-daily                        arco   total_precipitation</span></span></code></pre></div>
+<p><code>lookup()</code> shows the details per catalogue, including the
+unit of the returned values:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>gxc<span class="sc">::</span><span class="fu">lookup</span>(<span class="st">&quot;total_precipitation&quot;</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="co">#&gt; Indicator: total_precipitation</span></span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="co">#&gt; Catalogues:</span></span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a><span class="co">#&gt;   reanalysis-era5-land-monthly-means (era5, monthly)</span></span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a><span class="co">#&gt;     Resolution: 0.1° x 0.1°, global (land only)</span></span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a><span class="co">#&gt;     Unit:       m/day</span></span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a><span class="co">#&gt;     Note:       Monthly mean of daily totals.</span></span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a><span class="co">#&gt;   reanalysis-era5-single-levels-monthly-means (era5, monthly)</span></span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a><span class="co">#&gt;     Resolution: 0.25° x 0.25°, global</span></span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a><span class="co">#&gt;     Unit:       m/day</span></span>
+<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a><span class="co">#&gt;     Note:       Monthly mean of daily totals.</span></span>
+<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a><span class="co">#&gt;   derived-era5-single-levels-daily-statistics (era5, daily)</span></span>
+<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a><span class="co">#&gt;     Resolution: 0.25° x 0.25°, global</span></span>
+<span id="cb4-16"><a href="#cb4-16" tabindex="-1"></a><span class="co">#&gt;     Statistics: daily_mean, daily_maximum, daily_minimum, daily_sum</span></span>
+<span id="cb4-17"><a href="#cb4-17" tabindex="-1"></a><span class="co">#&gt;     Unit:       m/h (daily_sum: m/day)</span></span>
+<span id="cb4-18"><a href="#cb4-18" tabindex="-1"></a><span class="co">#&gt;     Note:       Hourly amounts; use `statistic = &quot;daily_sum&quot;` for daily totals.</span></span>
+<span id="cb4-19"><a href="#cb4-19" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb4-20"><a href="#cb4-20" tabindex="-1"></a><span class="co">#&gt;   arco-era5-land-daily (arco, daily)</span></span>
+<span id="cb4-21"><a href="#cb4-21" tabindex="-1"></a><span class="co">#&gt;     Resolution: 0.1° x 0.1°, global (land only)</span></span>
+<span id="cb4-22"><a href="#cb4-22" tabindex="-1"></a><span class="co">#&gt;     Statistics: daily_mean, daily_maximum, daily_minimum, daily_sum</span></span>
+<span id="cb4-23"><a href="#cb4-23" tabindex="-1"></a><span class="co">#&gt;     Unit:       m/h (daily_sum: m/day)</span></span>
+<span id="cb4-24"><a href="#cb4-24" tabindex="-1"></a><span class="co">#&gt;     Note:       Hourly amounts; use `statistic = &quot;daily_sum&quot;` for daily totals.</span></span></code></pre></div>
+<p>Some common indicators and what they mean:</p>
+<table>
+<colgroup>
+<col width="50%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Indicator</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>2m_temperature</code></td>
+<td>Air temperature 2 m above the ground (ERA5, in K)</td>
+</tr>
+<tr class="even">
+<td><code>air_temperature_mean</code>, <code>_max</code>,
+<code>_min</code></td>
+<td>Air temperature (DWD, in degrees Celsius)</td>
+</tr>
+<tr class="odd">
+<td><code>total_precipitation</code></td>
+<td>Rain and snow, as height of water (ERA5, in m)</td>
+</tr>
+<tr class="even">
+<td><code>precipitation</code></td>
+<td>Rain and snow, as height of water (DWD, in mm)</td>
+</tr>
+<tr class="odd">
+<td><code>snow_depth</code>, <code>snow_cover</code></td>
+<td>Height of the snow layer, share of area covered by snow</td>
+</tr>
+<tr class="even">
+<td><code>10m_u_component_of_wind</code>,
+<code>10m_v_component_of_wind</code></td>
+<td>Wind towards the east and north, 10 m above the ground</td>
+</tr>
+<tr class="odd">
+<td><code>surface_solar_radiation_downwards</code></td>
+<td>Energy of sunlight reaching the ground</td>
+</tr>
+<tr class="even">
+<td><code>drought_index</code></td>
+<td>Drought index (DWD); lower values mean drier conditions</td>
+</tr>
+</tbody>
+</table>
+<p>The <a href="https://denabel.github.io/gxc_pages/catalogue.html">indicator
+catalogue</a> on the project website explains all indicators.</p>
+</div>
+<div id="units-and-daily-statistics" class="section level2">
+<h2>Units and daily statistics</h2>
+<p>Always check the <code>.unit</code> column of the result. Two
+differences between catalogues matter most:</p>
+<ul>
+<li><strong>Temperatures</strong> are in Kelvin in ERA5 and in degrees
+Celsius in the DWD catalogues. Subtract 273.15 to convert Kelvin to
+degrees Celsius. Differences, such as deviations from a baseline, are
+the same in both.</li>
+<li><strong>Amounts</strong> such as precipitation, snowfall and
+radiation are stored by ERA5 as amounts per hour. For daily catalogues,
+the <code>statistic</code> argument of <code>link_daily()</code> decides
+how the hours of a day are combined:</li>
+</ul>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="co"># Mean amount per hour (unit &quot;m/h&quot;)</span></span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>gxc<span class="sc">::</span><span class="fu">link_daily</span>(</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>  survey, </span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>  <span class="at">indicator =</span> <span class="st">&quot;total_precipitation&quot;</span>,</span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>  <span class="at">catalogue =</span> <span class="st">&quot;arco-era5-land-daily&quot;</span></span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a>)</span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="co"># Daily total (unit &quot;m/day&quot;), usually what you want</span></span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a>gxc<span class="sc">::</span><span class="fu">link_daily</span>(</span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a>  survey, </span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a>  <span class="at">indicator =</span> <span class="st">&quot;total_precipitation&quot;</span>,</span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a>  <span class="at">catalogue =</span> <span class="st">&quot;arco-era5-land-daily&quot;</span>, </span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a>  <span class="at">statistic =</span> <span class="st">&quot;daily_sum&quot;</span></span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a>)</span></code></pre></div>
+<p>For other indicators, <code>statistic</code> selects the daily mean
+(default), maximum or minimum, for example
+<code>statistic = &quot;daily_maximum&quot;</code> for the highest temperature of
+each day. ERA5 precipitation is given in meters; multiply by 1000 for
+millimeters.</p>
+</div>
+<div id="access" class="section level2">
+<h2>Access</h2>
+<p>ERA5 and ARCO catalogues require a free account at the Copernicus
+Climate Data Store. Store your API key once with:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">set_api_key</span>(<span class="st">&quot;ecmwfr&quot;</span>)</span></code></pre></div>
+<p>The DWD catalogues need no registration.</p>
+</div>
+<div id="more-on-the-data-sources" class="section level2">
+<h2>More on the data sources</h2>
+<ul>
+<li><code>vignette(&quot;era5&quot;)</code>: ERA5 and ERA5-Land via the Climate
+Data Store</li>
+<li><code>vignette(&quot;arco&quot;)</code>: fast ERA5-Land access without queue
+(experimental)</li>
+<li><code>vignette(&quot;dwd&quot;)</code>: data of the German Weather
+Service</li>
+</ul>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

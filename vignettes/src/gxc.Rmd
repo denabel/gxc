@@ -1,0 +1,160 @@
+---
+title: "Getting started with gxc"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with gxc}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+
+# Local paths are replaced by a generic one in the displayed code
+# (`path = "..."`) and in the printed messages ("Storage path: ...").
+generic_path <- function(x) {
+  x <- paste(x, collapse = "\n")
+  x <- gsub('\\bpath\\s*=\\s*"[^"]*"', 'path = "path/to/cache"', x, perl = TRUE)
+  gsub("(Storage path: )[^\n]*", "\\1'path/to/cache'", x, perl = TRUE)
+}
+for (hook in c("source", "output", "message")) {
+  local({
+    default <- knitr::knit_hooks$get(hook)
+    knitr::knit_hooks$set(setNames(list(function(x, options) {
+      default(generic_path(x), options)
+    }), hook))
+  })
+}
+```
+
+`gxc` links social science data, such as geocoded survey addresses, to
+weather and climate indicators. For each observation, it looks up the value
+of an indicator at the observation's location and date, optionally averaged
+over an area around it and compared with a historical baseline.
+
+This vignette shows the basic workflow. The other vignettes show more elaborated approaches.
+
+```{r setup}
+library(gxc)
+```
+
+## Finding an indicator
+
+`gxc::gxc_indicators()` lists all indicators and the catalogueues that provide
+them:
+
+```{r}
+gxc::gxc_indicators()
+```
+
+`gxc::lookup()` shows how an indicator differs between catalogueues: temporal and
+spatial resolution, coverage, available daily statistics and the unit of
+the returned values.
+
+```{r}
+gxc::lookup("2m_temperature")
+```
+
+`vignette("choosing-data")` helps to choose an indicator and a catalogueue.
+
+## Preparing your data
+
+`gxc` works with `sf` (points or polygons) or `terra` raster objects that contain a date column, by default called `date`. Here's a basic example using `sf` points data: 
+
+```{r, eval = TRUE}
+library(sf)
+
+survey <- 
+    data.frame(
+      id   = 1:3,
+      lon  = c(6.96, 13.40, 11.58),
+      lat  = c(50.94, 52.52, 48.14),
+      date = as.Date(c("2023-07-10", "2023-07-15", "2023-08-01"))
+    ) |> 
+  sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
+
+survey
+```
+
+## Access to the data
+
+catalogues from the Copernicus Climate Data Store (all `ERA5` catalogues)
+require a free account. Store your API key once with:
+
+```{r, eval = FALSE}
+gxc::set_api_key("ecmwfr")
+```
+
+The DWD catalogues for Germany need no registration.
+
+## Linking
+
+`gxc::link_daily()` adds, for example, the daily mean temperature on the day of
+each observation:
+
+```{r}
+result <- gxc::link_daily(survey, indicator = "2m_temperature")
+```
+
+The result is the input data with additional columns. `.study` holds the
+linked value and other attributes such as `.unit`, its unit, and `.source`, a 
+citation of the dataset.
+
+```{r}
+result
+```
+
+Typical extensions (other time windows, baselines, indicators or
+catalogues):
+
+```{r, eval = FALSE}
+# Mean over the 30 days before each observation, within 10 km
+gxc::link_daily(
+  survey, 
+  indicator = "2m_temperature",
+  time_span = 30, 
+  buffer = 10000
+)
+
+# Deviation from the same calendar days in 1991-2020
+gxc::link_daily(
+  survey, 
+  indicator = "2m_temperature",
+  time_span = 30, 
+  baseline = c("1991", "2020")
+)
+
+# Daily precipitation totals, read without the CDS request queue
+gxc::link_daily(
+  survey, 
+  indicator = "total_precipitation",
+  catalogue = "arco-era5-land-daily", 
+  statistic = "daily_sum"
+)
+
+# Monthly values for Germany at 1 km from the German Weather Service
+gxc::link_monthly(
+  survey, 
+  indicator = "air_temperature_mean",
+  catalogue = "dwd-monthly"
+)
+```
+
+## Caching
+
+Downloaded files are kept in a cache directory (see `?gxc::link_daily`,
+arguments `cache` and `path`), so repeated calls with the same data do not
+download again. Use `cache = FALSE` to work in a temporary directory
+instead.
+
+## Learn more
+
+- `vignette("choosing-data")`: which indicator and catalogueue to use
+- `vignette("time-windows-and-baselines")`: time windows, baselines,
+  anomalies and counts
+- `vignette("era5")`, `vignette("arco")`, `vignette("dwd")`: the data
+  sources in detail
+- `vignette("large-datasets")`: caching, speed and parallel processing

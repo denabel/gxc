@@ -1,0 +1,174 @@
+---
+title: "Choosing indicators and catalogues"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Choosing indicators and catalogues}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+```{r setup}
+library(gxc)
+```
+
+Every call to `link_daily()` or `link_monthly()` needs two choices: the
+**indicator** (what to measure, e.g., air temperature) and the
+**catalogue** (which dataset to take it from). This vignette explains the
+differences between the catalogues and how to find the indicator you need.
+
+## What the catalogues are
+
+A catalogue is one specific compilation of indicators. The same indicator is 
+often available in several catalogues, which differ in where the data come from,
+how detailed they are and which region they cover.
+
+**ERA5** is a *reanalysis* by the European Centre for Medium-Range Weather
+Forecasts (ECMWF). A weather model is fed with past observations from
+weather stations, satellites, balloons and ships to reconstruct the weather
+of the whole planet for every hour since 1940. The result has no gaps, also
+for places without a weather station. **ERA5-Land** is a more detailed
+version for land areas only, starting in 1950. It shows finer differences,
+for example between valleys and mountains, but has no values over the sea.
+
+The **DWD** catalogues are grids produced by the German Weather Service from
+its dense network of weather stations. They are very detailed but cover
+Germany only.
+
+| Catalogue | Data | Time step | Grid cell | Region | Access |
+|---|---|---|---|---|---|
+| `derived-era5-land-daily-statistics` | ERA5-Land | day | ~9 km | land, worldwide | free account, request queue |
+| `arco-era5-land-daily` (experimental) | ERA5-Land | day | ~9 km | land, worldwide | free account, no queue |
+| `derived-era5-single-levels-daily-statistics` | ERA5 | day | ~28 km | worldwide | free account, request queue |
+| `reanalysis-era5-land-monthly-means` | ERA5-Land | month | ~9 km | land, worldwide | free account, request queue |
+| `reanalysis-era5-single-levels-monthly-means` | ERA5 | month | ~28 km | worldwide | free account, request queue |
+| `dwd-hyras-daily` | DWD | day | 1 km | Germany | none |
+| `dwd-monthly` | DWD | month | 1 km | Germany | none |
+
+The defaults are `derived-era5-land-daily-statistics` for `link_daily()`
+and `reanalysis-era5-land-monthly-means` for `link_monthly()`.
+
+## Which catalogue should I use?
+
+- **Your data are in Germany:** the DWD catalogues give the most detailed
+  values and need no registration.
+- **Daily data elsewhere, or long baselines:** `"arco-era5-land-daily"`.
+  It reads hourly ERA5-Land data directly from ECMWF's cloud storage and
+  computes the daily values itself. Its values are identical to
+  `"derived-era5-land-daily-statistics"`, but it avoids the request queue
+  of the Copernicus Climate Data Store, where a single request can wait for
+  an hour or more. It also offers more indicators, such as precipitation.
+  It is still experimental, and the most recent few days are not yet
+  available, which is why it is not (yet) the default catalogue, e.g., for 
+  `link_daily()`.
+- **Locations at sea or on small islands, or indicators missing in  ERA5-Land:** the ERA5 catalogues. ERA5-Land returns no values over water.
+- **Monthly data:** the monthly ERA5 or DWD catalogues. They are much
+  smaller to download than a month of daily values.
+
+The grid cell size limits how local a value can be: every location within
+the same cell gets the same value. With ERA5 at about 28 km, two
+respondents in the same city will usually get identical values. A spatial
+buffer (`buffer`, in meters) averages over all cells around a location and
+is useful when the exact position is uncertain or deliberately coarsened,
+as is common for survey data.
+
+## Finding an indicator
+
+`gxc` uses the original indicator names of the data providers, so that
+results can be traced back to the source. `gxc_indicators()` lists all
+indicators and their catalogues:
+
+```{r}
+all_indicators <- gxc::gxc_indicators()
+
+all_indicators
+```
+
+To see which catalogues offer an indicator:
+
+```{r}
+library(dplyr)
+
+all_indicators |> 
+  dplyr::filter(indicator == "total_precipitation")
+```
+
+`lookup()` shows the details per catalogue, including the unit of the
+returned values:
+
+```{r}
+gxc::lookup("total_precipitation")
+```
+
+Some common indicators and what they mean:
+
+| Indicator | Meaning |
+|---|---|
+| `2m_temperature` | Air temperature 2 m above the ground (ERA5, in K) |
+| `air_temperature_mean`, `_max`, `_min` | Air temperature (DWD, in degrees Celsius) |
+| `total_precipitation` | Rain and snow, as height of water (ERA5, in m) |
+| `precipitation` | Rain and snow, as height of water (DWD, in mm) |
+| `snow_depth`, `snow_cover` | Height of the snow layer, share of area covered by snow |
+| `10m_u_component_of_wind`, `10m_v_component_of_wind` | Wind towards the east and north, 10 m above the ground |
+| `surface_solar_radiation_downwards` | Energy of sunlight reaching the ground |
+| `drought_index` | Drought index (DWD); lower values mean drier conditions |
+
+The [indicator catalogue](https://denabel.github.io/gxc_pages/catalogue.html)
+on the project website explains all indicators.
+
+## Units and daily statistics
+
+Always check the `.unit` column of the result. Two differences between
+catalogues matter most:
+
+- **Temperatures** are in Kelvin in ERA5 and in degrees Celsius in the DWD
+  catalogues. Subtract 273.15 to convert Kelvin to degrees Celsius.
+  Differences, such as deviations from a baseline, are the same in both.
+- **Amounts** such as precipitation, snowfall and radiation are stored by
+  ERA5 as amounts per hour. For daily catalogues, the `statistic` argument
+  of `link_daily()` decides how the hours of a day are combined:
+
+```{r, eval = FALSE}
+# Mean amount per hour (unit "m/h")
+gxc::link_daily(
+  survey, 
+  indicator = "total_precipitation",
+  catalogue = "arco-era5-land-daily"
+)
+
+# Daily total (unit "m/day"), usually what you want
+gxc::link_daily(
+  survey, 
+  indicator = "total_precipitation",
+  catalogue = "arco-era5-land-daily", 
+  statistic = "daily_sum"
+)
+```
+
+For other indicators, `statistic` selects the daily mean (default),
+maximum or minimum, for example `statistic = "daily_maximum"` for the
+highest temperature of each day. ERA5 precipitation is given in meters;
+multiply by 1000 for millimeters.
+
+## Access
+
+ERA5 and ARCO catalogues require a free account at the Copernicus Climate
+Data Store. Store your API key once with:
+
+```{r, eval = FALSE}
+set_api_key("ecmwfr")
+```
+
+The DWD catalogues need no registration.
+
+## More on the data sources
+
+- `vignette("era5")`: ERA5 and ERA5-Land via the Climate Data Store
+- `vignette("arco")`: fast ERA5-Land access without queue (experimental)
+- `vignette("dwd")`: data of the German Weather Service

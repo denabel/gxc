@@ -1,0 +1,160 @@
+---
+title: "Data of the German Weather Service (DWD)"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Data of the German Weather Service (DWD)}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+
+
+For data in Germany, the German Weather Service (Deutscher Wetterdienst,
+DWD) provides gridded data at a resolution of 1 km, derived from its dense
+network of weather stations. They are more detailed than ERA5 and need no
+registration. They are downloaded directly from the
+[DWD open data server](https://opendata.dwd.de/).
+
+## Catalogues and indicators
+
+| Catalogue | Time step | Indicators |
+|---|---|---|
+| `dwd-hyras-daily` | day | `air_temperature_mean`, `air_temperature_max`, `air_temperature_min`, `precipitation` |
+| `dwd-monthly` | month | the same, plus `drought_index` |
+
+Temperatures are in degrees Celsius, precipitation in millimeters (daily
+or monthly totals). `lookup()` shows the details:
+
+
+``` r
+library(gxc)
+
+gxc::lookup("precipitation")
+#> Indicator: precipitation
+#> Catalogues:
+#>   dwd-hyras-daily (dwd, daily)
+#>     Resolution: 1 km x 1 km, Germany
+#>     Unit:       mm/day
+#>     Note:       Daily totals.
+#> 
+#>   dwd-monthly (dwd, monthly)
+#>     Resolution: 1 km x 1 km, Germany
+#>     Unit:       mm/month
+#>     Note:       Monthly totals.
+```
+
+The data cover Germany only. Locations outside Germany get no value.
+
+## Example data
+
+
+``` r
+library(sf)
+
+survey <- 
+    data.frame(
+      id   = 1:3,
+      lon  = c(6.96, 13.40, 11.58),
+      lat  = c(50.94, 52.52, 48.14),
+      date = as.Date(c("2023-07-10", "2023-07-15", "2023-08-01"))
+    ) |> 
+  sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
+
+survey
+#> Simple feature collection with 3 features and 2 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#>   id       date            geometry
+#> 1  1 2023-07-10  POINT (6.96 50.94)
+#> 2  2 2023-07-15  POINT (13.4 52.52)
+#> 3  3 2023-08-01 POINT (11.58 48.14)
+```
+
+The examples below keep downloaded files in a cache folder set with
+`path`; replace `"path/to/cache"` with a folder of your choice, or leave
+out `path` to use the default cache directory.
+
+## Daily data
+
+The daily HYRAS data are published as one file per year and variable. The
+first request for a year downloads the whole year once, which can take a
+while; afterwards, all days of that year are read from the cache.
+
+
+``` r
+# Highest daily maximum temperature in the week before each interview,
+# averaged over 10 km around the location
+result_daily <- 
+  gxc::link_daily(
+    survey, 
+    indicator = "air_temperature_max",
+    catalogue = "dwd-hyras-daily", 
+    time_span = 6,
+    study_fun = "max", 
+    buffer = 10000,
+    path = "path/to/cache"
+  )
+
+result_daily
+#> Simple feature collection with 3 features and 18 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 3 × 19
+#>      id date       .study .baseline .result .indicator      .unit .resolution .time_unit .result_unit .study_fun .baseline_fun
+#>   <int> <date>      <dbl>     <dbl>   <dbl> <chr>           <chr> <chr>       <chr>      <chr>        <chr>      <chr>        
+#> 1     1 2023-07-10   28.2        NA      NA air_temperatur… degC  1 km x 1 km days       <NA>         max        <NA>         
+#> 2     2 2023-07-15   29.6        NA      NA air_temperatur… degC  1 km x 1 km days       <NA>         max        <NA>         
+#> 3     3 2023-08-01   22.5        NA      NA air_temperatur… degC  1 km x 1 km days       <NA>         max        <NA>         
+#> # ℹ 7 more variables: .baseline_years <chr>, .time_span <dbl>, .time_lag <dbl>, .buffer <dbl>, .downsample_factor <dbl>,
+#> #   .source <chr>, geometry <POINT [°]>
+```
+
+`statistic` and `time_zone` do not apply: the DWD already provides daily
+values.
+
+## Monthly data
+
+The monthly grids are small and fast to download, which makes them well
+suited for long baselines:
+
+
+``` r
+# Precipitation of the last complete summer compared with 1991-2020
+result_monthly <- 
+  gxc::link_monthly(
+    survey, 
+    indicator = "precipitation",
+    catalogue = "dwd-monthly", 
+    months = c(6, 7, 8),
+    baseline = c("1961", "1990"), 
+    path = "path/to/cache"
+    )
+
+result_monthly
+#> Simple feature collection with 3 features and 19 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 3 × 20
+#>      id date       .study .baseline .result .indicator    .unit   .resolution .time_unit .result_unit .study_fun .baseline_fun
+#>   <int> <date>      <dbl>     <dbl>   <dbl> <chr>         <chr>   <chr>       <chr>      <chr>        <chr>      <chr>        
+#> 1     1 2023-07-10   36.3      79.1   -42.8 precipitation mm/mon… 1 km x 1 km months     mm/month     mean       mean         
+#> 2     2 2023-07-15   40        63.3   -23.3 precipitation mm/mon… 1 km x 1 km months     mm/month     mean       mean         
+#> 3     3 2023-08-01   90.3     123.    -32.4 precipitation mm/mon… 1 km x 1 km months     mm/month     mean       mean         
+#> # ℹ 8 more variables: .baseline_years <chr>, .time_span <dbl>, .months <chr>, .time_lag <dbl>, .buffer <dbl>,
+#> #   .downsample_factor <dbl>, .source <chr>, geometry <POINT [°]>
+```
+
+`.study` is the mean monthly total of June to August 2022, `.result` its
+deviation from the mean of the same months in 1961 to 1990 (in mm per
+month).
+
+## Further reading
+
+- `vignette("time-windows-and-baselines")` for time windows and baselines
+- [DWD Climate Data Center](https://opendata.dwd.de/climate_environment/CDC/)

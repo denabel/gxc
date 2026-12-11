@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Fast ERA5-Land access with ARCO (experimental)</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Fast ERA5-Land access with ARCO
+(experimental)</h1>
+
+
+
+<p>Requests to the Copernicus Climate Data Store (CDS) pass through a
+queue shared by all users, where a single request can wait for an hour
+or more. Long baselines therefore often take hours, even though the
+amount of data is small.</p>
+<p>The European Centre for Medium-Range Weather Forecasts (ECMWF) also
+offers ERA5-Land in an <em>Analysis Ready Cloud Optimised</em> (ARCO)
+format: hourly data stored in small pieces that can be read directly,
+without a queue. The catalogue <code>&quot;arco-era5-land-daily&quot;</code>
+downloads the hourly values needed and computes the daily statistics
+itself. In our tests, linking 100 points with a 30-day window and a
+two-year baseline took less than two minutes instead of almost an
+hour.</p>
+<div id="requirements" class="section level2">
+<h2>Requirements</h2>
+<ul>
+<li>A free CDS account and API key, as for all ERA5 catalogueues
+(<code>set_api_key(&quot;ecmwfr&quot;)</code>, see
+<code>vignette(&quot;era5&quot;)</code>).</li>
+<li>The packages <code>curl</code>, <code>blosc</code> and
+<code>jsonlite</code>:</li>
+</ul>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(<span class="st">&quot;curl&quot;</span>, <span class="st">&quot;blosc&quot;</span>, <span class="st">&quot;jsonlite&quot;</span>))</span></code></pre></div>
+</div>
+<div id="indicators" class="section level2">
+<h2>Indicators</h2>
+<p>ARCO offers more indicators than the CDS daily statistics for
+ERA5-Land, including precipitation, snowfall and radiation:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">library</span>(gxc)</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>all_indicators <span class="ot">&lt;-</span> gxc<span class="sc">::</span><span class="fu">gxc_indicators</span>()</span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>all_indicators <span class="sc">|&gt;</span> </span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">filter</span>(catalogue <span class="sc">==</span> <span class="st">&quot;arco-era5-land-daily&quot;</span>) <span class="sc">|&gt;</span> </span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>  _<span class="sc">$</span>indicator</span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="co">#&gt;  [1] &quot;2m_temperature&quot;                      &quot;2m_dewpoint_temperature&quot;             &quot;total_precipitation&quot;                </span></span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co">#&gt;  [4] &quot;surface_pressure&quot;                    &quot;10m_u_component_of_wind&quot;             &quot;10m_v_component_of_wind&quot;            </span></span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co">#&gt;  [7] &quot;surface_solar_radiation_downwards&quot;   &quot;surface_thermal_radiation_downwards&quot; &quot;skin_temperature&quot;                   </span></span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="co">#&gt; [10] &quot;soil_temperature_level_1&quot;            &quot;soil_temperature_level_2&quot;            &quot;soil_temperature_level_3&quot;           </span></span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="co">#&gt; [13] &quot;soil_temperature_level_4&quot;            &quot;volumetric_soil_water_layer_1&quot;       &quot;volumetric_soil_water_layer_2&quot;      </span></span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co">#&gt; [16] &quot;volumetric_soil_water_layer_3&quot;       &quot;volumetric_soil_water_layer_4&quot;       &quot;snow_cover&quot;                         </span></span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt; [19] &quot;snow_depth&quot;                          &quot;snowfall&quot;</span></span></code></pre></div>
+</div>
+<div id="using-it" class="section level2">
+<h2>Using it</h2>
+<p>ARCO works like any other daily catalogue. The <code>statistic</code>
+argument selects how the 24 hours of a day are combined:
+<code>&quot;daily_mean&quot;</code> (default), <code>&quot;daily_maximum&quot;</code>,
+<code>&quot;daily_minimum&quot;</code> or <code>&quot;daily_sum&quot;</code> for accumulated
+quantities such as precipitation. The examples keep downloaded files in
+a cache folder set with <code>path</code>; replace
+<code>&quot;path/to/cache&quot;</code> with a folder of your choice, or leave out
+<code>path</code> to use the default cache directory.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">library</span>(sf)</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>survey <span class="ot">&lt;-</span> </span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>      <span class="at">id   =</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">3</span>,</span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a>      <span class="at">lon  =</span> <span class="fu">c</span>(<span class="fl">6.96</span>, <span class="fl">13.40</span>, <span class="fl">11.58</span>),</span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>      <span class="at">lat  =</span> <span class="fu">c</span>(<span class="fl">50.94</span>, <span class="fl">52.52</span>, <span class="fl">48.14</span>),</span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>      <span class="at">date =</span> <span class="fu">as.Date</span>(<span class="fu">c</span>(<span class="st">&quot;2023-07-10&quot;</span>, <span class="st">&quot;2023-07-15&quot;</span>, <span class="st">&quot;2023-08-01&quot;</span>))</span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>    ) <span class="sc">|&gt;</span> </span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a>  sf<span class="sc">::</span><span class="fu">st_as_sf</span>(<span class="at">coords =</span> <span class="fu">c</span>(<span class="st">&quot;lon&quot;</span>, <span class="st">&quot;lat&quot;</span>), <span class="at">crs =</span> <span class="dv">4326</span>)</span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a>survey</span>
+<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a><span class="co">#&gt; Simple feature collection with 3 features and 2 fields</span></span>
+<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a><span class="co">#&gt; Geometry type: POINT</span></span>
+<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a><span class="co">#&gt; Dimension:     XY</span></span>
+<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a><span class="co">#&gt; Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52</span></span>
+<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a><span class="co">#&gt;   id       date            geometry</span></span>
+<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a><span class="co">#&gt; 1  1 2023-07-10  POINT (6.96 50.94)</span></span>
+<span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a><span class="co">#&gt; 2  2 2023-07-15  POINT (13.4 52.52)</span></span>
+<span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a><span class="co">#&gt; 3  3 2023-08-01 POINT (11.58 48.14)</span></span>
+<span id="cb3-22"><a href="#cb3-22" tabindex="-1"></a></span>
+<span id="cb3-23"><a href="#cb3-23" tabindex="-1"></a><span class="co"># Precipitation in the 30 days before each interview compared with the</span></span>
+<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a><span class="co"># same days in 1991-2020</span></span>
+<span id="cb3-25"><a href="#cb3-25" tabindex="-1"></a>result <span class="ot">&lt;-</span> </span>
+<span id="cb3-26"><a href="#cb3-26" tabindex="-1"></a>  gxc<span class="sc">::</span><span class="fu">link_daily</span>(</span>
+<span id="cb3-27"><a href="#cb3-27" tabindex="-1"></a>    survey, </span>
+<span id="cb3-28"><a href="#cb3-28" tabindex="-1"></a>    <span class="at">indicator =</span> <span class="st">&quot;total_precipitation&quot;</span>,</span>
+<span id="cb3-29"><a href="#cb3-29" tabindex="-1"></a>    <span class="at">catalogue =</span> <span class="st">&quot;arco-era5-land-daily&quot;</span>,</span>
+<span id="cb3-30"><a href="#cb3-30" tabindex="-1"></a>    <span class="at">statistic =</span> <span class="st">&quot;daily_sum&quot;</span>, </span>
+<span id="cb3-31"><a href="#cb3-31" tabindex="-1"></a>    <span class="at">time_span =</span> <span class="dv">30</span>,</span>
+<span id="cb3-32"><a href="#cb3-32" tabindex="-1"></a>    <span class="at">baseline =</span> <span class="fu">c</span>(<span class="st">&quot;1991&quot;</span>, <span class="st">&quot;2020&quot;</span>), </span>
+<span id="cb3-33"><a href="#cb3-33" tabindex="-1"></a>    <span class="at">path =</span> <span class="st">&quot;path/to/cache&quot;</span></span>
+<span id="cb3-34"><a href="#cb3-34" tabindex="-1"></a>  )</span>
+<span id="cb3-35"><a href="#cb3-35" tabindex="-1"></a></span>
+<span id="cb3-36"><a href="#cb3-36" tabindex="-1"></a>result</span>
+<span id="cb3-37"><a href="#cb3-37" tabindex="-1"></a><span class="co">#&gt; Simple feature collection with 3 features and 18 fields</span></span>
+<span id="cb3-38"><a href="#cb3-38" tabindex="-1"></a><span class="co">#&gt; Geometry type: POINT</span></span>
+<span id="cb3-39"><a href="#cb3-39" tabindex="-1"></a><span class="co">#&gt; Dimension:     XY</span></span>
+<span id="cb3-40"><a href="#cb3-40" tabindex="-1"></a><span class="co">#&gt; Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52</span></span>
+<span id="cb3-41"><a href="#cb3-41" tabindex="-1"></a><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span id="cb3-42"><a href="#cb3-42" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 19</span></span>
+<span id="cb3-43"><a href="#cb3-43" tabindex="-1"></a><span class="co">#&gt;      id date        .study .baseline   .result .indicator   .unit .resolution .time_unit .result_unit .study_fun .baseline_fun</span></span>
+<span id="cb3-44"><a href="#cb3-44" tabindex="-1"></a><span class="co">#&gt;   &lt;int&gt; &lt;date&gt;       &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt; &lt;chr&gt;        &lt;chr&gt; &lt;chr&gt;       &lt;chr&gt;      &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;        </span></span>
+<span id="cb3-45"><a href="#cb3-45" tabindex="-1"></a><span class="co">#&gt; 1     1 2023-07-10 0.00185   0.00254 -0.000695 total_preci… m/day 0.1° x 0.1° days       m/day        mean       mean         </span></span>
+<span id="cb3-46"><a href="#cb3-46" tabindex="-1"></a><span class="co">#&gt; 2     2 2023-07-15 0.00193   0.00242 -0.000492 total_preci… m/day 0.1° x 0.1° days       m/day        mean       mean         </span></span>
+<span id="cb3-47"><a href="#cb3-47" tabindex="-1"></a><span class="co">#&gt; 3     3 2023-08-01 0.00351   0.00401 -0.000501 total_preci… m/day 0.1° x 0.1° days       m/day        mean       mean         </span></span>
+<span id="cb3-48"><a href="#cb3-48" tabindex="-1"></a><span class="co">#&gt; # ℹ 7 more variables: .baseline_years &lt;chr&gt;, .time_span &lt;dbl&gt;, .time_lag &lt;dbl&gt;, .buffer &lt;dbl&gt;, .downsample_factor &lt;dbl&gt;,</span></span>
+<span id="cb3-49"><a href="#cb3-49" tabindex="-1"></a><span class="co">#&gt; #   .source &lt;chr&gt;, geometry &lt;POINT [°]&gt;</span></span></code></pre></div>
+<p>The values are mean daily totals in meters; multiply by 1000 for
+millimeters.</p>
+</div>
+<div id="how-it-works" class="section level2">
+<h2>How it works</h2>
+<p>The ARCO store holds every variable in two layouts: one optimized for
+long periods in small areas, one for short periods in large areas.
+<code>gxc</code> estimates which layout requires less data for each
+request, downloads the pieces in parallel and aggregates the hours to
+days. Each day is cached as a separate file, so repeated calls are
+fast.</p>
+</div>
+<div id="is-it-the-same-data" class="section level2">
+<h2>Is it the same data?</h2>
+<p>Yes. ARCO contains the same ERA5-Land data as the CDS. We compared
+both sources for many settings (statistics, time zones, time windows,
+buffers and baselines): the daily values agree with
+<code>&quot;derived-era5-land-daily-statistics&quot;</code> up to floating-point
+precision, and their monthly averages agree with
+<code>&quot;reanalysis-era5-land-monthly-means&quot;</code>.</p>
+</div>
+<div id="limitations" class="section level2">
+<h2>Limitations</h2>
+<ul>
+<li>The catalogue is <strong>experimental</strong>: its interface and
+caching may change in future versions.</li>
+<li>The most recent days (about one week) are not yet in the ARCO store.
+Requests for them stop with a message; use
+<code>&quot;derived-era5-land-daily-statistics&quot;</code> for these days.</li>
+<li>Only daily data are available. For monthly values, use the monthly
+catalogues (<code>vignette(&quot;era5&quot;)</code>).</li>
+</ul>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
