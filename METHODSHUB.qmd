@@ -48,12 +48,6 @@ the settings used and contains a citation of the dataset. Tutorials and
 an overview of all indicators are available in the
 [online compendium](https://denabel.github.io/gxc_pages/).
 
-## Keywords
-
-geospatial data, spatial linking, Earth observation, climate data,
-weather data, reanalysis, survey data, inter- and transdisciplinary
-research
-
 ## Use Cases
 
 Several research areas in the social sciences benefit from linking EO
@@ -135,7 +129,10 @@ extraction can run in parallel with the
 
 ## Environment Setup
 
-Install R (version 4.1 or later) and the package from GitHub:
+Install R (version 4.1 or later). To keep the package versions of this
+project separate from your other R projects, you can use a project library
+with [renv](https://rstudio.github.io/renv/). Then install the package from
+GitHub:
 
 ```{r}
 #| eval: false
@@ -230,7 +227,7 @@ european_cities
 #| eval: false
 result_cities <- 
   gxc::link_daily(
-    survey,
+    european_cities,
     indicator = "2m_temperature",
     catalogue = "arco-era5-land-daily",
     time_span = 30,
@@ -263,7 +260,7 @@ Typical variations:
 #| eval: false
 # Number of days with a daily maximum above the 90th percentile of 1961-1990
 gxc::link_daily(
-  survey, 
+  european_cities, 
   indicator = "2m_temperature",
   catalogue = "arco-era5-land-daily",
   statistic = "daily_maximum",
@@ -275,7 +272,7 @@ gxc::link_daily(
 
 # Precipitation of the last complete summer, averaged within 20 km
 gxc::link_monthly( 
-  survey, 
+  european_cities, 
   indicator = "total_precipitation",
   catalogue = "reanalysis-era5-land-monthly-means", 
   months = c(6, 7, 8),
