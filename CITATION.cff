@@ -1,0 +1,56 @@
+cff-version: 1.2.0
+title: 'gxc: Easy Access to Earth Observation Data'
+message: >-
+  If you use this software, please cite it using the
+  metadata from this file.
+type: software
+authors:
+  - given-names: Dennis
+    family-names: Abel
+    email: dennis.abel@gesis.org
+    affiliation: GESIS - Leibniz Institute for the Social Sciences
+    orcid: 'https://orcid.org/0000-0001-6220-2511'
+  - given-names: Stefan
+    family-names: Jünger
+    email: stefan.juenger@gesis.org
+    affiliation: GESIS - Leibniz Institute for the Social Sciences
+    orcid: 'https://orcid.org/0000-0001-8100-7957'
+  - given-names: Jonas
+    family-names: Lieth
+    email: jonas.lieth@gesis.org
+    affiliation: GESIS - Leibniz Institute for the Social Sciences
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.15041278
+    description: Zenodo archive (all versions)
+  - type: url
+    value: 'https://github.com/denabel/gxc'
+    description: GitHub repository
+repository-code: 'https://github.com/denabel/gxc'
+url: 'https://denabel.github.io/gxc_pages/'
+abstract: >-
+  gxc links social science data, such as geocoded survey
+  responses or social media posts, to weather and climate
+  data. For each observation, it extracts the value of an
+  indicator at the observation's location and date,
+  optionally averaged over a spatial buffer and compared
+  with a historical baseline (anomalies, z-scores, counts of
+  days above or below a threshold). Data come from the
+  Copernicus Climate Change Service (ERA5 and ERA5-Land
+  reanalysis, worldwide) and the German Weather Service
+  (DWD, gridded data for Germany at 1 km). The R package is
+  complemented by documentation and tutorials and follows
+  FAIR data and Open Science principles.
+keywords:
+  - geospatial data
+  - spatial linking
+  - Earth observation
+  - climate data
+  - weather data
+  - reanalysis
+  - ERA5
+  - survey data
+  - inter- and transdisciplinary research
+  - R
+license: MIT
+version: 1.0.0
