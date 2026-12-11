@@ -1,41 +1,28 @@
 ---
 output: github_document
-editor_options: 
-  markdown: 
-    wrap: 80
 ---
 
-```{r include=FALSE}
+```{r, include = FALSE}
 knitr::opts_chunk$set(
   collapse = TRUE,
-  comment = "#>",
+  comment  = "#>",
   fig.path = "man/figures/README-",
   out.width = "100%",
-  warning = FALSE,
-  message = FALSE,
-  dev = "ragg_png",
-  dpi = 300
+  dpi      = 150,
+  message  = FALSE,
+  warning  = FALSE
 )
-
-# Persistent download cache for rendering only; examples show the plain calls
-readme_cache <- "../gxc_test/readme/"
 ```
 
-[![Project Status:
-Active](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active)
-[![R-CMD-check.yaml](https://github.com/denabel/gxc/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/denabel/gxc/actions/workflows/R-CMD-check.yaml)
-[![Codecov test
-coverage](https://codecov.io/gh/denabel/gxc/graph/badge.svg)](https://app.codecov.io/gh/denabel/gxc)
-[![license](https://img.shields.io/github/license/denabel/gxc)](https://github.com/denabel/gxc/blob/main/LICENSE.md)
-
+[![Project Status: Active](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active)
+[![R-CMD-check](https://github.com/denabel/gxc/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/denabel/gxc/actions/workflows/R-CMD-check.yaml)
+[![Codecov test coverage](https://codecov.io/gh/denabel/gxc/graph/badge.svg)](https://app.codecov.io/gh/denabel/gxc)
+[![License](https://img.shields.io/github/license/denabel/gxc)](https://github.com/denabel/gxc/blob/main/LICENSE.md)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.15041278.svg)](https://doi.org/10.5281/zenodo.15041278)
-<!-- 
-[![pkgcheck](https://github.com/denabel/gxc/workflows/pkgcheck/badge.svg)](https://github.com/denabel/gxc/actions?query=workflow%3Apkgcheck)
--->
 
 # gxc: Easy access to Earth observation data 🌍
 
-<img src="man/figures/logo.png" align="right" height="200"/>
+<img src="man/figures/logo.png" align="right" height="160" alt="gxc logo"/>
 
 > **This is a major new version of `gxc`.** The linking interface has
 > been substantially redesigned: output columns are renamed (`.linked` →
@@ -60,8 +47,8 @@ coverage](https://codecov.io/gh/denabel/gxc/graph/badge.svg)](https://app.codeco
 > ``` r
 > install.packages(c("curl", "blosc", "jsonlite"))
 >
-> link_daily(
->   points_sf,
+> gxc::link_daily(
+>   survey,
 >   indicator = "2m_temperature",
 >   catalogue = "arco-era5-land-daily",
 >   time_span = 30,
@@ -73,422 +60,133 @@ coverage](https://codecov.io/gh/denabel/gxc/graph/badge.svg)](https://app.codeco
 > `statistic = "daily_sum"` for daily totals). The catalogue uses your
 > regular CDS API key. As an experimental feature, its interface and
 > caching may still change, and the most recent few days are not yet
-> available. See [Example 4](#example-4-faster-era5-land-via-arco-experimental).
+> available. See `vignette("arco", package = "gxc")`.
 
-For many researchers in the social sciences, **Earth observation (EO)**
-data is a black box. This is mainly caused by a lack of knowledge about
-techniques or data sources and unfamiliarity with complex data formats
-such as high-resolution spatio-temporal raster data cubes. `gxc`
-connects social science data to EO data sources — primarily Copernicus
-ERA5 and the German Weather Service (DWD) — enabling easy integration of
-spatial and temporal EO indicators. The package is designed for social
-scientists but may also be useful for earth system researchers.
+`gxc` links social science data, such as geocoded survey responses, to
+weather and climate data. For each observation, it extracts the value of an
+indicator at the observation's location and date, optionally averaged over
+an area around it and compared with a historical baseline.
 
-Key features:
+- Data from Copernicus **ERA5** and **ERA5-Land** (worldwide) and the
+  **German Weather Service (DWD)** (Germany, 1 km)
+- Daily and monthly indicators, e.g. temperature, precipitation, wind,
+  snow, soil moisture and radiation
+- Flexible time windows and baselines: anomalies, z-scores, counts of hot
+  or dry days
+- Works with points, polygons and rasters (`sf` and `terra`)
 
-- Link social science data to Copernicus ERA5 and DWD via five main
-attributes: indicator, intensity, time period, baseline, and spatial
-buffer
-- Flexible baseline comparisons: deviation, z-score, count-above/below
-thresholds
-- DWD HYRAS data (1 km, Germany) accessible without any API key
-- Experimental fast access to ERA5-Land via ECMWF's cloud-optimised
-store, without waiting in the CDS queue
-- Easily integrate complex spatio-temporal data formats into social
-science workflows
-- Curated EO indicators: weather, climate, with more coming soon (e.g.,
-air quality, GHG, land cover)
-- Supports an interactive interface through Shiny: *coming soon*
-- FAIR and open science principles
+## Installation
 
-For more infos and tutorials, check out our [online
-compendium](https://denabel.github.io/gxc_pages/).
+```r
+# install.packages("pak")
+pak::pak("denabel/gxc")
+```
 
-For our current list of curated indicators, see our [indicator
-catalogue](https://denabel.github.io/gxc_pages/catalogue.html).
+## Data access
 
-## Installation instructions
+- **DWD** data need no registration.
+- **ERA5** data need a free account at the
+  [Copernicus Climate Data Store](https://cds.climate.copernicus.eu/).
+  Store your API key once with `set_api_key("ecmwfr")`.
 
-To install the package from GitHub:
+## Example
 
-``` r
-if (!require(pak)) install.packages("pak")
-pak::pkg_install("denabel/gxc")
+Imagine a survey with interviews across Germany in July and August 2019.
+How warm was it at each respondent's location on the day of the
+interview?
+
+```{r example}
 library(gxc)
-```
-
-## API Access
-
-`gxc` integrates two data sources:
-
-**Copernicus / ERA5** — the main source for global climate reanalysis
-data. Access requires a free [ECMWF
-account](https://www.ecmwf.int/user/login). All requests are handled via
-the [ecmwfr](https://github.com/bluegreen-labs/ecmwfr) package. To store
-your API key inside R:
-
-``` r
-set_api_key("ecmwfr")
-```
-
-ERA5 requests are processed through the queue of the Copernicus Climate
-Data Store. Depending on its load, a single request can wait from a few
-minutes up to an hour or more before it is processed, so larger requests
-(e.g. long baselines) can take a while. Use `cache = TRUE` together with a
-fixed `path` to keep downloaded files and avoid downloading them again in
-later calls. Interrupted downloads resume where they stopped. For
-ERA5-Land daily data, the experimental `"arco-era5-land-daily"`
-catalogue avoids the queue entirely (see the note at the top and
-Example 4).
-
-**DWD (German Weather Service)** — provides 1 km gridded HYRAS data for
-Germany. No API key or registration required. Data is downloaded
-directly from the [DWD open data server](https://opendata.dwd.de/).
-
-## How to use
-
-### Example 1: Retrieving daily temperature for point data
-
-In this example, we show how to use `link_daily()` to integrate
-temperature data from ERA5 reanalysis for a set of spatial points. Let's
-assume we have a series of georeferenced social media posts on climate
-change and we would like to understand how these are associated with
-temperature patterns at the poster's location.
-
-### Package setup
-
-We need some packages to load and prepare the world map
-(`rnaturalearth`, `sf`, and `ggplot2`).
-
-```{r setup_example1, message=FALSE, warning=FALSE, results='hide'}
-library(rnaturalearth)
 library(sf)
+
+survey <- 
+  data.frame(
+    id   = 1:200,
+    lon  = runif(200, 6.5, 14.5),
+    lat  = runif(200, 47.8, 54.5),
+    date = as.Date("2019-07-01") + sample(0:61, 200, replace = TRUE)
+  ) |> 
+  sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
+
+survey
+
+result <- 
+  gxc::link_daily(
+    survey,
+    indicator = "air_temperature_mean",
+    catalogue = "dwd-hyras-daily"
+  )
+
+result
+```
+
+`.study` holds the linked value, `.unit` its unit. Locations outside
+Germany get no value, as the DWD data cover Germany only. Further columns
+document the settings and the data source.
+
+```{r example-map, fig.alt = "Map of survey locations in Germany coloured by daily mean temperature on the interview day"}
 library(ggplot2)
-library(gxc)
-```
 
-### Create sample point data
-
-Let's assume we have a sample of social media posts across Germany
-covering July and August 2019. We create a sample of random points based
-on a geospatial vector dataset for Germany and add random date variables for the field
-period.
-
-```{r random_points, echo=TRUE}
-# Get Germany's boundary as an sf object
-germany <- 
-  ne_countries(scale = "medium", country = "Germany", returnclass = "sf")
-
-# Generate 1000 random points within Germany's boundary
-set.seed(123)
-n             <- 1000
-random_points <- st_sample(germany, size = n)
-points_sf     <- st_sf(geometry = random_points)
-
-# Random date within field period (July-August 2019)
-days          <- sample(1:31, n, replace = TRUE)
-months        <- sample(c(7, 8), n, replace = TRUE)
-points_sf$date <- as.Date(sprintf("2019-%02d-%02d", months, days))
-
-points_sf
-```
-
-### Do the linking
-
-We retrieve the daily mean temperature for the specific post day
-(`time_span = 0`, `time_lag = 0`) in a 10 km area around each location
-(`buffer = 10000`).
-
-```{r point_link_daily_show, eval=FALSE}
-result <- 
-  link_daily(
-    points_sf, 
-    indicator = "2m_temperature", 
-    buffer = 10000,
-    cache = TRUE,
-    path = tempdir()
-  )
-```
-
-```{r point_link_daily, echo=FALSE, message=TRUE}
-result <- 
-  link_daily(
-    points_sf, 
-    indicator = "2m_temperature", 
-    buffer = 10000,
-    cache = TRUE,
-    path = readme_cache
-  )
-```
-
-### Explore the extended dataset
-
-The function adds a `.study` column with the extracted temperature value
-(in Kelvin), averaged across the buffer zone, along with metadata
-columns.
-
-```{r dataset_example1, echo=TRUE, message=TRUE}
-result
-```
-
-```{r visualize_example1, echo=TRUE}
-ggplot(result) +
-  geom_sf(aes(color = .study)) +
-  scale_color_viridis_c() +
+ggplot(result[!is.na(result$.study), ]) +
+  geom_sf(aes(colour = .study)) +
+  scale_colour_viridis_c() +
   theme_void() +
   labs(
-    title    = "Mean temperature (K) in July/August 2019",
-    subtitle = "At respondent location on post day",
-    color    = "Temperature (K)"
+    colour = "Mean temperature (°C)",
+    title  = "Daily mean temperature on the interview day"
   )
 ```
 
-### Example 2: Retrieving monthly averaged precipitation for countries
+The same call works worldwide with ERA5-Land, for example comparing the 30
+days before each interview with the same days in 1961 to 1990:
 
-In this example, we use `link_monthly()` to integrate precipitation data
-from ERA5 across countries. We also enable parallel processing.
-
-### Package setup
-
-```{r setup_example2, message=FALSE, warning=FALSE, results='hide'}
-library(future)
-plan(multisession, workers = availableCores() - 1)
+```r
+gxc::link_daily(
+  survey,
+  indicator = "2m_temperature",
+  catalogue = "arco-era5-land-daily",
+  time_span = 30,
+  baseline  = c("1991", "2020")
+)
 ```
 
-### Load a world map
+## Learn more
 
-```{r map, echo=TRUE}
-world       <- ne_countries(scale = "medium", returnclass = "sf")
-world       <- world[!world$admin %in% "Antarctica", ]
-world       <- world[c("admin", "iso_a3", "postal", "geometry")]
-world$date  <- "2014-08-01"
+| Vignette | Content |
+|---|---|
+| `vignette("gxc")` | Getting started |
+| `vignette("choosing-data")` | Which indicator and catalogue to use |
+| `vignette("time-windows-and-baselines")` | Time windows, baselines, anomalies and counts |
+| `vignette("era5")` | ERA5 and ERA5-Land via the Climate Data Store |
+| `vignette("arco")` | Fast ERA5-Land access without queue (experimental) |
+| `vignette("dwd")` | Data of the German Weather Service |
+| `vignette("large-datasets")` | Caching, parallel processing and speed |
 
-plot(world[1])
-```
-
-### Do the linking
-
-```{r poly_link_monthly_show, eval=FALSE}
-result <- 
-  link_monthly(
-    world, 
-    indicator = "total_precipitation", 
-    parallel = TRUE,
-    cache = TRUE,
-    path = tempdir()
-  )
-```
-
-```{r poly_link_monthly, echo=FALSE}
-result <- 
-  link_monthly(
-    world, 
-    indicator = "total_precipitation", 
-    parallel = TRUE,
-    cache = TRUE,
-    path = readme_cache
-  )
-```
-
-### Explore the extended dataset
-
-```{r dataset_example2, echo=TRUE, message=TRUE}
-result
-```
-
-```{r visualize_example2, echo=TRUE}
-ggplot(result) +
-  geom_sf(aes(fill = .study * 1000)) +
-  scale_fill_viridis_c(transform = "log10", labels = \(x) sprintf("%g", x)) +
-  theme_void() +
-  labs(
-    title    = "Total precipitation in August 2014",
-    subtitle = "Averaged across countries",
-    fill     = "Average total precipitation [mm]"
-  ) +
-  theme(
-    legend.direction      = "horizontal",
-    legend.position       = "bottom",
-    legend.title.position = "top",
-    legend.title          = element_text(face = "bold"),
-    legend.key.width      = unit(2, "cm")
-  )
-```
-
-### Example 3: DWD data without an API key
-
-For analyses focused on Germany, DWD HYRAS data is available at 1 km
-resolution without any registration. The `catalogue` argument selects
-the data source:
-
-```{r dwd_example_show, eval=FALSE}
-# Daily air temperature from DWD
-result_dwd <- 
-  link_daily(
-    points_sf,
-    indicator = "air_temperature_mean",
-    catalogue = "dwd-hyras-daily",
-    path = tempdir()
-  )
-
-# Monthly summer drought index deviation from 1980-2010 baseline
-result_drought <- 
-  link_monthly(
-    points_sf,
-    indicator      = "drought_index",
-    catalogue      = "dwd-monthly",
-    months         = c(6, 7, 8),
-    baseline       = c("1980", "2010"),
-    stat_wrangling = "deviation",
-    path = tempdir()
-  )
-```
-
-```{r dwd_example, echo=FALSE, message=TRUE}
-result_dwd <- 
-  link_daily(
-    points_sf,
-    indicator = "air_temperature_mean",
-    catalogue = "dwd-hyras-daily",
-    path = readme_cache
-  )
-
-result_drought <- 
-  link_monthly(
-    points_sf,
-    indicator      = "drought_index",
-    catalogue      = "dwd-monthly",
-    months         = c(6, 7, 8),
-    baseline       = c("1980", "2010"),
-    stat_wrangling = "deviation",
-    path = readme_cache
-  )
-```
-
-### Example 4: Faster ERA5-Land via ARCO (experimental)
-
-The catalogue `"arco-era5-land-daily"` reads hourly ERA5-Land data
-directly from ECMWF's Analysis Ready Cloud Optimised (ARCO) store and
-computes daily statistics locally. It needs your CDS API key and the
-packages `curl`, `blosc` and `jsonlite`, but no request queue. Here we
-link the posts from Example 1 to the mean temperature of the 30 days
-before each post and compare it with the 1991–2020 baseline of the same
-calendar days:
-
-```{r arco_example_show, eval=FALSE}
-result_arco <- 
-  link_daily(
-    points_sf,
-    indicator = "2m_temperature",
-    catalogue = "arco-era5-land-daily",
-    time_span = 30,
-    baseline  = c("1991", "2020"),
-    cache     = TRUE,
-    path      = tempdir()
-  )
-```
-
-```{r arco_example, echo=FALSE, message=TRUE}
-result_arco <- 
-  link_daily(
-    points_sf,
-    indicator = "2m_temperature",
-    catalogue = "arco-era5-land-daily",
-    time_span = 30,
-    baseline  = c("1991", "2020"),
-    cache     = TRUE,
-    path      = readme_cache
-  )
-```
-
-`.result` holds the deviation (in K) of the 30-day mean from the
-baseline:
-
-```{r visualize_arco, echo=TRUE}
-ggplot(result_arco) +
-  geom_sf(aes(color = .result)) +
-  scale_color_gradient2(low = "steelblue", mid = "grey90", high = "firebrick") +
-  theme_void() +
-  labs(
-    title    = "Temperature anomaly before each post (July/August 2019)",
-    subtitle = "30-day mean vs. 1991-2020 baseline, ERA5-Land via ARCO",
-    color    = "Deviation (K)"
-  )
-```
-
-For precipitation, use `indicator = "total_precipitation"` with
-`statistic = "daily_sum"` to get daily totals.
-
-## Parallel processing
-
-`gxc` follows the parallel computing paradigm of the `future` package.
-By default, processing is sequential. Setting `parallel = TRUE` enables
-chunk-based parallel extraction via
-[`future.apply`](https://future.futureverse.org/). This is most
-beneficial for large datasets with many unique dates and wide spatial
-extents. For small datasets or narrow extents the parallelisation
-overhead may outweigh the gains. See our [performance
-page](https://denabel.github.io/gxc_pages/performance.html) for
-guidance. In addition, parallel processing only affects procedures _after_ requesting the data locally on your computer.
-
-``` r
-library(future)
-plan(multisession, workers = 4)
-
-link_daily(pts, indicator = "2m_temperature", parallel = TRUE, chunk_size = 100)
-```
-
-## Contributing
-
-We welcome all contributions! Please review our [contribution
-guide](./CONTRIBUTING.md) and [code of conduct](./CODE_OF_CONDUCT.md)
-before contributing.
-
-## Getting in touch
-
-If you encounter a bug, have usage questions, or want to share ideas to
-make `gxc` better, feel free to file an
-[issue](https://github.com/denabel/gxc/issues) or contact us directly:
-
-Dennis Abel
-([dennis.abel\@gesis.org](mailto:dennis.abel@gesis.org){.email})
-
-Stefan Jünger
-([stefan.juenger\@gesis.org](mailto:stefan.juenger@gesis.org){.email})
-
-Jonas Lieth
-([jonas.lieth\@wiso.uni-koeln.de](mailto:jonas.lieth@wiso.uni-koeln.de){.email})
+Tutorials and case studies are available in our
+[online compendium](https://denabel.github.io/gxc_pages/).
 
 ## Citation
 
-To cite `gxc` in publications use:
-
-> Abel D, Jünger S, Lieth J (2026). gxc: Easy Access to Earth Observation
-> Data. R package version 1.0.0, <https://github.com/denabel/gxc>.
-
-Or in BibTeX:
-
-```         
-@manual{abel2026gxc,
-author = {Abel, Dennis and Jünger, Stefan and Lieth, Jonas},
-title  = {{gxc: Easy Access to Earth Observation Data}},
-year   = {2026},
-note   = {R package version 1.0.0},
-url    = {https://github.com/denabel/gxc}
-}
+```{r citation, echo = FALSE, comment = ""}
+print(citation("gxc"), style = "text")
 ```
 
-## Disclaimer
+## Contributing and contact
 
-Access to data from the [Copernicus Climate Change
-Service](https://cds.climate.copernicus.eu/), [Copernicus Atmosphere
-Monitoring Service](https://ads.atmosphere.copernicus.eu/), and
-[Copernicus Emergency Management
-Service](https://ewds.climate.copernicus.eu/) requires a user account
-with the [European Center for Medium-Range Weather Forecasts
-(ECMWF)](https://www.ecmwf.int/). Please ensure you follow their Terms
-and Conditions.
+Contributions are welcome; please see the [contribution guide](CONTRIBUTING.md)
+and the [code of conduct](CODE_OF_CONDUCT.md). For bugs and questions, open
+an [issue](https://github.com/denabel/gxc/issues) or contact
+Dennis Abel (<dennis.abel@gesis.org>),
+Stefan Jünger (<stefan.juenger@gesis.org>) or
+Jonas Lieth (<jonas.lieth@gesis.org>).
 
-DWD data is provided under the
+## Data and licences
+
+Use of ERA5 data requires an account with the
+[European Centre for Medium-Range Weather Forecasts](https://www.ecmwf.int/)
+and is subject to the
+terms of use of the [Copernicus Climate Data Store](https://cds.climate.copernicus.eu/). DWD data
+are provided under the
 [GeoNutzV](https://www.dwd.de/DE/service/copyright/copyright_node.html)
-open data licence.
+open data licence. Each result contains a `.source` column with the
+citation of the dataset used.
