@@ -19,6 +19,7 @@ authors:
     family-names: Lieth
     email: jonas.lieth@gesis.org
     affiliation: GESIS - Leibniz Institute for the Social Sciences
+    orcid: 'https://orcid.org/0000-0002-3451-3176'
 identifiers:
   - type: doi
     value: 10.5281/zenodo.15041278
