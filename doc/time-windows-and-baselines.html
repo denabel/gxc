@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Time windows and baselines</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Time windows and baselines</h1>
+
+
+
+<p>A single temperature value on the day of an interview says little on
+its own. Was it unusually warm for the season and the place? Did the
+respondent experience a long heat spell before the interview?
+<code>gxc</code> answers such questions with two building blocks:</p>
+<ol style="list-style-type: decimal">
+<li>a <strong>study window</strong>: the days (or months) before each
+observation that you want to describe, and</li>
+<li>a <strong>baseline</strong>: the same calendar days in a reference
+period, used to judge whether the study window was unusual.</li>
+</ol>
+<p>This vignette explains the arguments that control both. The examples
+use a small set of survey observations and the
+<code>&quot;arco-era5-land-daily&quot;</code> catalogue, which reads long
+baselines quickly. Any other daily catalogue works the same way. The
+examples keep downloaded files in a cache folder set with
+<code>path</code>; replace <code>&quot;path/to/cache&quot;</code> with a folder of
+your choice, or leave out <code>path</code> to use the default cache
+directory.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(gxc)</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="fu">library</span>(sf)</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>survey <span class="ot">&lt;-</span> </span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a>    <span class="at">id   =</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">3</span>,</span>
+<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a>    <span class="at">lon  =</span> <span class="fu">c</span>(<span class="fl">6.96</span>, <span class="fl">13.40</span>, <span class="fl">11.58</span>),</span>
+<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a>    <span class="at">lat  =</span> <span class="fu">c</span>(<span class="fl">50.94</span>, <span class="fl">52.52</span>, <span class="fl">48.14</span>),</span>
+<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a>    <span class="at">date =</span> <span class="fu">as.Date</span>(<span class="fu">c</span>(<span class="st">&quot;2023-07-10&quot;</span>, <span class="st">&quot;2023-07-15&quot;</span>, <span class="st">&quot;2023-08-01&quot;</span>))</span>
+<span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a>  ) <span class="sc">|&gt;</span> </span>
+<span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a>  sf<span class="sc">::</span><span class="fu">st_as_sf</span>(<span class="at">coords =</span> <span class="fu">c</span>(<span class="st">&quot;lon&quot;</span>, <span class="st">&quot;lat&quot;</span>), <span class="at">crs =</span> <span class="dv">4326</span>)</span>
+<span id="cb1-12"><a href="#cb1-12" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" tabindex="-1"></a>survey</span>
+<span id="cb1-14"><a href="#cb1-14" tabindex="-1"></a><span class="co">#&gt; Simple feature collection with 3 features and 2 fields</span></span>
+<span id="cb1-15"><a href="#cb1-15" tabindex="-1"></a><span class="co">#&gt; Geometry type: POINT</span></span>
+<span id="cb1-16"><a href="#cb1-16" tabindex="-1"></a><span class="co">#&gt; Dimension:     XY</span></span>
+<span id="cb1-17"><a href="#cb1-17" tabindex="-1"></a><span class="co">#&gt; Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52</span></span>
+<span id="cb1-18"><a href="#cb1-18" tabindex="-1"></a><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span id="cb1-19"><a href="#cb1-19" tabindex="-1"></a><span class="co">#&gt;   id       date            geometry</span></span>
+<span id="cb1-20"><a href="#cb1-20" tabindex="-1"></a><span class="co">#&gt; 1  1 2023-07-10  POINT (6.96 50.94)</span></span>
+<span id="cb1-21"><a href="#cb1-21" tabindex="-1"></a><span class="co">#&gt; 2  2 2023-07-15  POINT (13.4 52.52)</span></span>
+<span id="cb1-22"><a href="#cb1-22" tabindex="-1"></a><span class="co">#&gt; 3  3 2023-08-01 POINT (11.58 48.14)</span></span></code></pre></div>
+<div id="the-study-window" class="section level2">
+<h2>The study window</h2>
+<div id="time_span-how-many-days-to-look-back" class="section level3">
+<h3><code>time_span</code>: how many days to look back</h3>
+<p>By default (<code>time_span = 0</code>), only the day of the
+observation is used. With <code>time_span = n</code>, the window covers
+the day of the observation and the <code>n</code> days before it, that
+is <code>n + 1</code> days in total.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="co"># Mean temperature over the observation day and the 30 days before</span></span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>result_span <span class="ot">&lt;-</span> </span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  gxc<span class="sc">::</span><span class="fu">link_daily</span>(</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>    survey, </span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>    <span class="at">indicator =</span> <span class="st">&quot;2m_temperature&quot;</span>, </span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>    <span class="at">catalogue =</span> <span class="st">&quot;arco-era5-land-daily&quot;</span>,</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>    <span class="at">time_span =</span> <span class="dv">30</span>, </span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>    <span class="at">path =</span> <span class="st">&quot;path/to/cache&quot;</span></span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>  )</span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a></span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a>result_span</span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="co">#&gt; Simple feature collection with 3 features and 18 fields</span></span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="co">#&gt; Geometry type: POINT</span></span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co">#&gt; Dimension:     XY</span></span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt; Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52</span></span>
+<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 19</span></span>
+<span id="cb2-18"><a href="#cb2-18" tabindex="-1"></a><span class="co">#&gt;      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun</span></span>
+<span id="cb2-19"><a href="#cb2-19" tabindex="-1"></a><span class="co">#&gt;   &lt;int&gt; &lt;date&gt;      &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt; &lt;chr&gt;          &lt;chr&gt; &lt;chr&gt;       &lt;chr&gt;      &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;        </span></span>
+<span id="cb2-20"><a href="#cb2-20" tabindex="-1"></a><span class="co">#&gt; 1     1 2023-07-10   294.        NA      NA 2m_temperature K     0.1° x 0.1° days       &lt;NA&gt;         mean       &lt;NA&gt;         </span></span>
+<span id="cb2-21"><a href="#cb2-21" tabindex="-1"></a><span class="co">#&gt; 2     2 2023-07-15   294.        NA      NA 2m_temperature K     0.1° x 0.1° days       &lt;NA&gt;         mean       &lt;NA&gt;         </span></span>
+<span id="cb2-22"><a href="#cb2-22" tabindex="-1"></a><span class="co">#&gt; 3     3 2023-08-01   293.        NA      NA 2m_temperature K     0.1° x 0.1° days       &lt;NA&gt;         mean       &lt;NA&gt;         </span></span>
+<span id="cb2-23"><a href="#cb2-23" tabindex="-1"></a><span class="co">#&gt; # ℹ 7 more variables: .baseline_years &lt;chr&gt;, .time_span &lt;dbl&gt;, .time_lag &lt;dbl&gt;, .buffer &lt;dbl&gt;, .downsample_factor &lt;dbl&gt;,</span></span>
+<span id="cb2-24"><a href="#cb2-24" tabindex="-1"></a><span class="co">#&gt; #   .source &lt;chr&gt;, geometry &lt;POINT [°]&gt;</span></span></code></pre></div>
+<p>For the interview on 10 July 2023, the window runs from 9 June to 10
+July. Temperatures from ERA5 are in Kelvin; subtract 273.15 for degrees
+Celsius.</p>
+</div>
+<div id="time_lag-shifting-the-window-back" class="section level3">
+<h3><code>time_lag</code>: shifting the window back</h3>
+<p><code>time_lag</code> moves the end of the window back in time before
+<code>time_span</code> is applied, for example to exclude the most
+recent days:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="co"># The 7 days ending one week before the observation</span></span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>result_span_and_lag <span class="ot">&lt;-</span> </span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  gxc<span class="sc">::</span><span class="fu">link_daily</span>(</span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>    survey, </span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>    <span class="at">indicator =</span> <span class="st">&quot;2m_temperature&quot;</span>, </span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a>    <span class="at">catalogue =</span> <span class="st">&quot;arco-era5-land-daily&quot;</span>,</span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>    <span class="at">time_span =</span> <span class="dv">6</span>, </span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>    <span class="at">time_lag =</span> <span class="dv">7</span>, </span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>    <span class="at">path =</span> <span class="st">&quot;path/to/cache&quot;</span></span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a>  )</span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a>result_span_and_lag</span>
+<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a><span class="co">#&gt; Simple feature collection with 3 features and 18 fields</span></span>
+<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a><span class="co">#&gt; Geometry type: POINT</span></span>
+<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a><span class="co">#&gt; Dimension:     XY</span></span>
+<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a><span class="co">#&gt; Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52</span></span>
+<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 19</span></span>
+<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a><span class="co">#&gt;      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun</span></span>
+<span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a><span class="co">#&gt;   &lt;int&gt; &lt;date&gt;      &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt; &lt;chr&gt;          &lt;chr&gt; &lt;chr&gt;       &lt;chr&gt;      &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;        </span></span>
+<span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a><span class="co">#&gt; 1     1 2023-07-10   291.        NA      NA 2m_temperature K     0.1° x 0.1° days       &lt;NA&gt;         mean       &lt;NA&gt;         </span></span>
+<span id="cb3-22"><a href="#cb3-22" tabindex="-1"></a><span class="co">#&gt; 2     2 2023-07-15   293.        NA      NA 2m_temperature K     0.1° x 0.1° days       &lt;NA&gt;         mean       &lt;NA&gt;         </span></span>
+<span id="cb3-23"><a href="#cb3-23" tabindex="-1"></a><span class="co">#&gt; 3     3 2023-08-01   292.        NA      NA 2m_temperature K     0.1° x 0.1° days       &lt;NA&gt;         mean       &lt;NA&gt;         </span></span>
+<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a><span class="co">#&gt; # ℹ 7 more variables: .baseline_years &lt;chr&gt;, .time_span &lt;dbl&gt;, .time_lag &lt;dbl&gt;, .buffer &lt;dbl&gt;, .downsample_factor &lt;dbl&gt;,</span></span>
+<span id="cb3-25"><a href="#cb3-25" tabindex="-1"></a><span class="co">#&gt; #   .source &lt;chr&gt;, geometry &lt;POINT [°]&gt;</span></span></code></pre></div>
+<p>For the interview on 10 July 2023, the window runs from 27 June to 3
+July.</p>
+</div>
+<div id="months-a-fixed-season-instead-of-a-rolling-window" class="section level3">
+<h3><code>months</code>: a fixed season instead of a rolling window</h3>
+<p>Instead of a rolling window, <code>months</code> selects all days of
+whole calendar months, for example a summer:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>result_month <span class="ot">&lt;-</span> </span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  gxc<span class="sc">::</span><span class="fu">link_daily</span>(</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>    survey, </span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>    <span class="at">indicator =</span> <span class="st">&quot;2m_temperature&quot;</span>, </span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>    <span class="at">catalogue =</span> <span class="st">&quot;arco-era5-land-daily&quot;</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>    <span class="at">months =</span> <span class="fu">c</span>(<span class="dv">6</span>, <span class="dv">7</span>, <span class="dv">8</span>), </span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a>    <span class="at">path =</span> <span class="st">&quot;path/to/cache&quot;</span></span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a>  )</span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a></span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a>result_month</span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a><span class="co">#&gt; Simple feature collection with 3 features and 19 fields</span></span>
+<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a><span class="co">#&gt; Geometry type: POINT</span></span>
+<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a><span class="co">#&gt; Dimension:     XY</span></span>
+<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a><span class="co">#&gt; Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52</span></span>
+<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span id="cb4-16"><a href="#cb4-16" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 20</span></span>
+<span id="cb4-17"><a href="#cb4-17" tabindex="-1"></a><span class="co">#&gt;      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun</span></span>
+<span id="cb4-18"><a href="#cb4-18" tabindex="-1"></a><span class="co">#&gt;   &lt;int&gt; &lt;date&gt;      &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt; &lt;chr&gt;          &lt;chr&gt; &lt;chr&gt;       &lt;chr&gt;      &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;        </span></span>
+<span id="cb4-19"><a href="#cb4-19" tabindex="-1"></a><span class="co">#&gt; 1     1 2023-07-10   293.        NA      NA 2m_temperature K     0.1° x 0.1° days       &lt;NA&gt;         mean       &lt;NA&gt;         </span></span>
+<span id="cb4-20"><a href="#cb4-20" tabindex="-1"></a><span class="co">#&gt; 2     2 2023-07-15   294.        NA      NA 2m_temperature K     0.1° x 0.1° days       &lt;NA&gt;         mean       &lt;NA&gt;         </span></span>
+<span id="cb4-21"><a href="#cb4-21" tabindex="-1"></a><span class="co">#&gt; 3     3 2023-08-01   292.        NA      NA 2m_temperature K     0.1° x 0.1° days       &lt;NA&gt;         mean       &lt;NA&gt;         </span></span>
+<span id="cb4-22"><a href="#cb4-22" tabindex="-1"></a><span class="co">#&gt; # ℹ 8 more variables: .baseline_years &lt;chr&gt;, .time_span &lt;int&gt;, .months &lt;chr&gt;, .time_lag &lt;dbl&gt;, .buffer &lt;dbl&gt;,</span></span>
+<span id="cb4-23"><a href="#cb4-23" tabindex="-1"></a><span class="co">#&gt; #   .downsample_factor &lt;dbl&gt;, .source &lt;chr&gt;, geometry &lt;POINT [°]&gt;</span></span></code></pre></div>
+<p><code>gxc</code> always uses the most recent complete season before
+the observation: the selected months must end before the month of the
+observation starts. In the example, the summer of 2023 is not yet
+complete for any of the observations, so <code>gxc</code> uses June to
+August 2022. For an interview in September 2023, it would use June to
+August 2023. Seasons across the turn of the year work as well:
+<code>months = c(12, 1, 2)</code> covers December and the following
+January and February, so an interview in March 2023 is linked to
+December 2022 to February 2023.</p>
+<p><code>months</code> and <code>time_span</code> cannot be
+combined.</p>
+</div>
+<div id="study_fun-summarizing-the-window" class="section level3">
+<h3><code>study_fun</code>: summarizing the window</h3>
+<p>When the window covers more than one day, <code>study_fun</code>
+decides how the daily values are combined into one value per
+observation, stored in <code>.study</code>. The default is the mean.
+Other options are <code>&quot;median&quot;</code>, <code>&quot;min&quot;</code>,
+<code>&quot;max&quot;</code>, <code>&quot;sd&quot;</code> and the percentiles
+<code>&quot;p05&quot;</code>, <code>&quot;p10&quot;</code>, <code>&quot;p20&quot;</code>,
+<code>&quot;p80&quot;</code>, <code>&quot;p90&quot;</code> and <code>&quot;p95&quot;</code>.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="co"># Hottest day in the 30 days before the observation</span></span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>result_day_max <span class="ot">&lt;-</span> </span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>  gxc<span class="sc">::</span><span class="fu">link_daily</span>(</span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>    survey, </span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>    <span class="at">indicator =</span> <span class="st">&quot;2m_temperature&quot;</span>, </span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a>    <span class="at">catalogue =</span> <span class="st">&quot;arco-era5-land-daily&quot;</span>,</span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a>    <span class="at">statistic =</span> <span class="st">&quot;daily_maximum&quot;</span>,</span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a>    <span class="at">time_span =</span> <span class="dv">30</span>,</span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a>    <span class="at">study_fun =</span> <span class="st">&quot;max&quot;</span>, </span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a>    <span class="at">path =</span> <span class="st">&quot;path/to/cache&quot;</span></span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a>  )</span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a></span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a>result_day_max</span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a><span class="co">#&gt; Simple feature collection with 3 features and 18 fields</span></span>
+<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a><span class="co">#&gt; Geometry type: POINT</span></span>
+<span id="cb5-16"><a href="#cb5-16" tabindex="-1"></a><span class="co">#&gt; Dimension:     XY</span></span>
+<span id="cb5-17"><a href="#cb5-17" tabindex="-1"></a><span class="co">#&gt; Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52</span></span>
+<span id="cb5-18"><a href="#cb5-18" tabindex="-1"></a><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span id="cb5-19"><a href="#cb5-19" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 19</span></span>
+<span id="cb5-20"><a href="#cb5-20" tabindex="-1"></a><span class="co">#&gt;      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun</span></span>
+<span id="cb5-21"><a href="#cb5-21" tabindex="-1"></a><span class="co">#&gt;   &lt;int&gt; &lt;date&gt;      &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt; &lt;chr&gt;          &lt;chr&gt; &lt;chr&gt;       &lt;chr&gt;      &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;        </span></span>
+<span id="cb5-22"><a href="#cb5-22" tabindex="-1"></a><span class="co">#&gt; 1     1 2023-07-10   298.        NA      NA 2m_temperature K     0.1° x 0.1° days       &lt;NA&gt;         max        &lt;NA&gt;         </span></span>
+<span id="cb5-23"><a href="#cb5-23" tabindex="-1"></a><span class="co">#&gt; 2     2 2023-07-15   298.        NA      NA 2m_temperature K     0.1° x 0.1° days       &lt;NA&gt;         max        &lt;NA&gt;         </span></span>
+<span id="cb5-24"><a href="#cb5-24" tabindex="-1"></a><span class="co">#&gt; 3     3 2023-08-01   298.        NA      NA 2m_temperature K     0.1° x 0.1° days       &lt;NA&gt;         max        &lt;NA&gt;         </span></span>
+<span id="cb5-25"><a href="#cb5-25" tabindex="-1"></a><span class="co">#&gt; # ℹ 7 more variables: .baseline_years &lt;chr&gt;, .time_span &lt;dbl&gt;, .time_lag &lt;dbl&gt;, .buffer &lt;dbl&gt;, .downsample_factor &lt;dbl&gt;,</span></span>
+<span id="cb5-26"><a href="#cb5-26" tabindex="-1"></a><span class="co">#&gt; #   .source &lt;chr&gt;, geometry &lt;POINT [°]&gt;</span></span></code></pre></div>
+<p>Note the difference to <code>statistic</code>: <code>statistic</code>
+decides how the <em>hours of one day</em> are combined (daily mean,
+maximum, minimum or sum, see <code>vignette(&quot;choosing-data&quot;)</code>),
+<code>study_fun</code> how the <em>days of the window</em> are
+combined.</p>
+</div>
+</div>
+<div id="the-baseline" class="section level2">
+<h2>The baseline</h2>
+<div id="baseline-the-reference-period" class="section level3">
+<h3><code>baseline</code>: the reference period</h3>
+<p><code>baseline</code> takes a start and an end year. For every
+observation, <code>gxc</code> collects the <strong>same calendar
+days</strong> as in its study window from each year of this period. For
+the interview on 10 July 2023 with <code>time_span = 30</code> and
+<code>baseline = c(&quot;1961&quot;, &quot;1990&quot;)</code>, the baseline consists of 9
+June to 10 July of each year from 1961 to 1990, that is 30 x 32 = 960
+daily values. Both years are included. A 29 February in the study window
+is skipped in years without one.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a>result_baseline <span class="ot">&lt;-</span> </span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>  gxc<span class="sc">::</span><span class="fu">link_daily</span>(</span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>    survey, </span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>    <span class="at">indicator =</span> <span class="st">&quot;2m_temperature&quot;</span>, </span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a>    <span class="at">catalogue =</span> <span class="st">&quot;arco-era5-land-daily&quot;</span>,</span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>    <span class="at">time_span =</span> <span class="dv">30</span>,</span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a>    <span class="at">baseline =</span> <span class="fu">c</span>(<span class="st">&quot;1961&quot;</span>, <span class="st">&quot;1990&quot;</span>),</span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a>    <span class="at">path =</span> <span class="st">&quot;path/to/cache&quot;</span></span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a>  )</span>
+<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a></span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a>result_baseline</span>
+<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a><span class="co">#&gt; Simple feature collection with 3 features and 18 fields</span></span>
+<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a><span class="co">#&gt; Geometry type: POINT</span></span>
+<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a><span class="co">#&gt; Dimension:     XY</span></span>
+<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a><span class="co">#&gt; Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52</span></span>
+<span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span id="cb6-17"><a href="#cb6-17" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 19</span></span>
+<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a><span class="co">#&gt;      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun</span></span>
+<span id="cb6-19"><a href="#cb6-19" tabindex="-1"></a><span class="co">#&gt;   &lt;int&gt; &lt;date&gt;      &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt; &lt;chr&gt;          &lt;chr&gt; &lt;chr&gt;       &lt;chr&gt;      &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;        </span></span>
+<span id="cb6-20"><a href="#cb6-20" tabindex="-1"></a><span class="co">#&gt; 1     1 2023-07-10   294.      290.    4.33 2m_temperature K     0.1° x 0.1° days       K            mean       mean         </span></span>
+<span id="cb6-21"><a href="#cb6-21" tabindex="-1"></a><span class="co">#&gt; 2     2 2023-07-15   294.      291.    3.20 2m_temperature K     0.1° x 0.1° days       K            mean       mean         </span></span>
+<span id="cb6-22"><a href="#cb6-22" tabindex="-1"></a><span class="co">#&gt; 3     3 2023-08-01   293.      290.    2.98 2m_temperature K     0.1° x 0.1° days       K            mean       mean         </span></span>
+<span id="cb6-23"><a href="#cb6-23" tabindex="-1"></a><span class="co">#&gt; # ℹ 7 more variables: .baseline_years &lt;chr&gt;, .time_span &lt;dbl&gt;, .time_lag &lt;dbl&gt;, .buffer &lt;dbl&gt;, .downsample_factor &lt;dbl&gt;,</span></span>
+<span id="cb6-24"><a href="#cb6-24" tabindex="-1"></a><span class="co">#&gt; #   .source &lt;chr&gt;, geometry &lt;POINT [°]&gt;</span></span></code></pre></div>
+<p>You can use other baselines as well. For example, the period 1961 to
+1990 is the current standard reference period of the World
+Meteorological Organization. Long baselines mean large downloads; with
+the <code>&quot;arco-era5-land-daily&quot;</code> catalogue they are much faster
+than through the request queue of the Copernicus Climate Data Store.</p>
+</div>
+<div id="baseline_fun-the-reference-value" class="section level3">
+<h3><code>baseline_fun</code>: the reference value</h3>
+<p><code>baseline_fun</code> combines all baseline values into one
+reference value per observation, stored in <code>.baseline</code>. It
+accepts the same options as <code>study_fun</code>. The default is the
+mean. Percentiles are useful to define thresholds for extremes, for
+example <code>&quot;p90&quot;</code>, the value exceeded on only 10% of the
+baseline days.</p>
+</div>
+</div>
+<div id="comparing-study-window-and-baseline" class="section level2">
+<h2>Comparing study window and baseline</h2>
+<p><code>stat_wrangling</code> decides how the study window is compared
+with the reference value. The result is stored in <code>.result</code>,
+its unit in <code>.result_unit</code>.</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th><code>stat_wrangling</code></th>
+<th><code>.result</code></th>
+<th>Unit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&quot;deviation&quot;</code> (default)</td>
+<td><code>.study - .baseline</code></td>
+<td>unit of the indicator</td>
+</tr>
+<tr class="even">
+<td><code>&quot;sd_deviation&quot;</code></td>
+<td><code>(.study - .baseline) / sd</code>, with <code>sd</code> the
+standard deviation of all baseline values</td>
+<td>standard deviations</td>
+</tr>
+<tr class="odd">
+<td><code>&quot;count_above&quot;</code></td>
+<td>number of days in the study window above <code>.baseline</code></td>
+<td>days</td>
+</tr>
+<tr class="even">
+<td><code>&quot;count_below&quot;</code></td>
+<td>number of days in the study window below <code>.baseline</code></td>
+<td>days</td>
+</tr>
+</tbody>
+</table>
+<p>Two points are worth keeping in mind:</p>
+<ul>
+<li><code>&quot;count_above&quot;</code> and <code>&quot;count_below&quot;</code> count
+single days, so they need a window of more than one day
+(<code>time_span &gt; 0</code> or <code>months</code>).</li>
+<li>For <code>&quot;sd_deviation&quot;</code>, the standard deviation is computed
+from all baseline days, that is from the day-to-day variation. If
+<code>.study</code> is the mean of a long window, it varies less than
+single days, so the resulting values tend to be small.</li>
+</ul>
+</div>
+<div id="recipes" class="section level2">
+<h2>Recipes</h2>
+<p><strong>Temperature anomaly.</strong> How much warmer than usual were
+the 30 days before the interview? This is the baseline example above:
+<code>.result</code> is the difference in Kelvin.</p>
+<p><strong>Hot days.</strong> On how many of the 30 days before the
+interview was the daily maximum temperature above the 90th percentile of
+the same days in 1991 to 2020?</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>result_hot_count <span class="ot">&lt;-</span> </span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  gxc<span class="sc">::</span><span class="fu">link_daily</span>(</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>    survey, </span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>    <span class="at">indicator =</span> <span class="st">&quot;2m_temperature&quot;</span>, </span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>    <span class="at">catalogue =</span> <span class="st">&quot;arco-era5-land-daily&quot;</span>,</span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a>    <span class="at">statistic =</span> <span class="st">&quot;daily_maximum&quot;</span>, </span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a>    <span class="at">time_span =</span> <span class="dv">30</span>,</span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a>    <span class="at">baseline =</span> <span class="fu">c</span>(<span class="st">&quot;1991&quot;</span>, <span class="st">&quot;2020&quot;</span>), </span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a>    <span class="at">baseline_fun =</span> <span class="st">&quot;p90&quot;</span>,</span>
+<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a>    <span class="at">stat_wrangling =</span> <span class="st">&quot;count_above&quot;</span>, </span>
+<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a>    <span class="at">path =</span> <span class="st">&quot;path/to/cache&quot;</span></span>
+<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a>  )</span>
+<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a></span>
+<span id="cb7-14"><a href="#cb7-14" tabindex="-1"></a>result_hot_count</span>
+<span id="cb7-15"><a href="#cb7-15" tabindex="-1"></a><span class="co">#&gt; Simple feature collection with 3 features and 18 fields</span></span>
+<span id="cb7-16"><a href="#cb7-16" tabindex="-1"></a><span class="co">#&gt; Geometry type: POINT</span></span>
+<span id="cb7-17"><a href="#cb7-17" tabindex="-1"></a><span class="co">#&gt; Dimension:     XY</span></span>
+<span id="cb7-18"><a href="#cb7-18" tabindex="-1"></a><span class="co">#&gt; Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52</span></span>
+<span id="cb7-19"><a href="#cb7-19" tabindex="-1"></a><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span id="cb7-20"><a href="#cb7-20" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 19</span></span>
+<span id="cb7-21"><a href="#cb7-21" tabindex="-1"></a><span class="co">#&gt;      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun</span></span>
+<span id="cb7-22"><a href="#cb7-22" tabindex="-1"></a><span class="co">#&gt;   &lt;int&gt; &lt;date&gt;      &lt;dbl&gt;     &lt;dbl&gt;   &lt;int&gt; &lt;chr&gt;          &lt;chr&gt; &lt;chr&gt;       &lt;chr&gt;      &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;        </span></span>
+<span id="cb7-23"><a href="#cb7-23" tabindex="-1"></a><span class="co">#&gt; 1     1 2023-07-10   298.      300.       8 2m_temperature K     0.1° x 0.1° days       days         mean       p90          </span></span>
+<span id="cb7-24"><a href="#cb7-24" tabindex="-1"></a><span class="co">#&gt; 2     2 2023-07-15   298.      301.       8 2m_temperature K     0.1° x 0.1° days       days         mean       p90          </span></span>
+<span id="cb7-25"><a href="#cb7-25" tabindex="-1"></a><span class="co">#&gt; 3     3 2023-08-01   298.      301.       4 2m_temperature K     0.1° x 0.1° days       days         mean       p90          </span></span>
+<span id="cb7-26"><a href="#cb7-26" tabindex="-1"></a><span class="co">#&gt; # ℹ 7 more variables: .baseline_years &lt;chr&gt;, .time_span &lt;dbl&gt;, .time_lag &lt;dbl&gt;, .buffer &lt;dbl&gt;, .downsample_factor &lt;dbl&gt;,</span></span>
+<span id="cb7-27"><a href="#cb7-27" tabindex="-1"></a><span class="co">#&gt; #   .source &lt;chr&gt;, geometry &lt;POINT [°]&gt;</span></span></code></pre></div>
+<p><strong>Dry summer.</strong> Was the last complete summer drier than
+usual? For daily precipitation totals, use
+<code>statistic = &quot;daily_sum&quot;</code>:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>result_dry_summer <span class="ot">&lt;-</span> </span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>  gxc<span class="sc">::</span><span class="fu">link_daily</span>(</span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>    survey, </span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>    <span class="at">indicator =</span> <span class="st">&quot;total_precipitation&quot;</span>, </span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a>    <span class="at">catalogue =</span> <span class="st">&quot;arco-era5-land-daily&quot;</span>,</span>
+<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a>    <span class="at">statistic =</span> <span class="st">&quot;daily_sum&quot;</span>, </span>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a>    <span class="at">months =</span> <span class="fu">c</span>(<span class="dv">6</span>, <span class="dv">7</span>, <span class="dv">8</span>),</span>
+<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a>    <span class="at">baseline =</span> <span class="fu">c</span>(<span class="st">&quot;1991&quot;</span>, <span class="st">&quot;2020&quot;</span>), </span>
+<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a>    <span class="at">baseline_fun =</span> <span class="st">&quot;p10&quot;</span>,</span>
+<span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a>    <span class="at">stat_wrangling =</span> <span class="st">&quot;count_below&quot;</span>, </span>
+<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a>    <span class="at">path =</span> <span class="st">&quot;path/to/cache&quot;</span></span>
+<span id="cb8-12"><a href="#cb8-12" tabindex="-1"></a>  )</span>
+<span id="cb8-13"><a href="#cb8-13" tabindex="-1"></a></span>
+<span id="cb8-14"><a href="#cb8-14" tabindex="-1"></a>result_dry_summer</span>
+<span id="cb8-15"><a href="#cb8-15" tabindex="-1"></a><span class="co">#&gt; Simple feature collection with 3 features and 19 fields</span></span>
+<span id="cb8-16"><a href="#cb8-16" tabindex="-1"></a><span class="co">#&gt; Geometry type: POINT</span></span>
+<span id="cb8-17"><a href="#cb8-17" tabindex="-1"></a><span class="co">#&gt; Dimension:     XY</span></span>
+<span id="cb8-18"><a href="#cb8-18" tabindex="-1"></a><span class="co">#&gt; Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52</span></span>
+<span id="cb8-19"><a href="#cb8-19" tabindex="-1"></a><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span id="cb8-20"><a href="#cb8-20" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 20</span></span>
+<span id="cb8-21"><a href="#cb8-21" tabindex="-1"></a><span class="co">#&gt;      id date        .study   .baseline .result .indicator   .unit .resolution .time_unit .result_unit .study_fun .baseline_fun</span></span>
+<span id="cb8-22"><a href="#cb8-22" tabindex="-1"></a><span class="co">#&gt;   &lt;int&gt; &lt;date&gt;       &lt;dbl&gt;       &lt;dbl&gt;   &lt;int&gt; &lt;chr&gt;        &lt;chr&gt; &lt;chr&gt;       &lt;chr&gt;      &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;        </span></span>
+<span id="cb8-23"><a href="#cb8-23" tabindex="-1"></a><span class="co">#&gt; 1     1 2023-07-10 0.00174 0.00000128       24 total_preci… m/day 0.1° x 0.1° days       days         mean       p10          </span></span>
+<span id="cb8-24"><a href="#cb8-24" tabindex="-1"></a><span class="co">#&gt; 2     2 2023-07-15 0.00168 0.000000870      16 total_preci… m/day 0.1° x 0.1° days       days         mean       p10          </span></span>
+<span id="cb8-25"><a href="#cb8-25" tabindex="-1"></a><span class="co">#&gt; 3     3 2023-08-01 0.00373 0.00000130       17 total_preci… m/day 0.1° x 0.1° days       days         mean       p10          </span></span>
+<span id="cb8-26"><a href="#cb8-26" tabindex="-1"></a><span class="co">#&gt; # ℹ 8 more variables: .baseline_years &lt;chr&gt;, .time_span &lt;int&gt;, .months &lt;chr&gt;, .time_lag &lt;dbl&gt;, .buffer &lt;dbl&gt;,</span></span>
+<span id="cb8-27"><a href="#cb8-27" tabindex="-1"></a><span class="co">#&gt; #   .downsample_factor &lt;dbl&gt;, .source &lt;chr&gt;, geometry &lt;POINT [°]&gt;</span></span></code></pre></div>
+</div>
+<div id="several-comparisons-at-once" class="section level2">
+<h2>Several comparisons at once</h2>
+<p><code>baseline_fun</code> and <code>stat_wrangling</code> also accept
+lists. Elements are paired by position, and a list of length 1 is
+recycled. The data are downloaded and extracted only once, which is much
+faster than separate calls. The result is a named list with one element
+per combination:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>result_comparisons <span class="ot">&lt;-</span> </span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>  gxc<span class="sc">::</span><span class="fu">link_daily</span>(</span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>    survey, </span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>    <span class="at">indicator =</span> <span class="st">&quot;2m_temperature&quot;</span>, </span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>    <span class="at">catalogue =</span> <span class="st">&quot;arco-era5-land-daily&quot;</span>,</span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a>    <span class="at">time_span =</span> <span class="dv">30</span>, </span>
+<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a>    <span class="at">baseline =</span> <span class="fu">c</span>(<span class="st">&quot;1991&quot;</span>, <span class="st">&quot;2020&quot;</span>),</span>
+<span id="cb9-8"><a href="#cb9-8" tabindex="-1"></a>    <span class="at">baseline_fun   =</span> <span class="fu">list</span>(<span class="st">&quot;mean&quot;</span>, <span class="st">&quot;p90&quot;</span>),</span>
+<span id="cb9-9"><a href="#cb9-9" tabindex="-1"></a>    <span class="at">stat_wrangling =</span> <span class="fu">list</span>(<span class="st">&quot;deviation&quot;</span>, <span class="st">&quot;count_above&quot;</span>),</span>
+<span id="cb9-10"><a href="#cb9-10" tabindex="-1"></a>    <span class="at">path =</span> <span class="st">&quot;path/to/cache&quot;</span></span>
+<span id="cb9-11"><a href="#cb9-11" tabindex="-1"></a>  )</span>
+<span id="cb9-12"><a href="#cb9-12" tabindex="-1"></a></span>
+<span id="cb9-13"><a href="#cb9-13" tabindex="-1"></a><span class="fu">names</span>(result_comparisons)</span>
+<span id="cb9-14"><a href="#cb9-14" tabindex="-1"></a><span class="co">#&gt; [1] &quot;mean_deviation&quot;  &quot;p90_count_above&quot;</span></span>
+<span id="cb9-15"><a href="#cb9-15" tabindex="-1"></a></span>
+<span id="cb9-16"><a href="#cb9-16" tabindex="-1"></a>result_comparisons<span class="sc">$</span>mean_deviation</span>
+<span id="cb9-17"><a href="#cb9-17" tabindex="-1"></a><span class="co">#&gt; Simple feature collection with 3 features and 18 fields</span></span>
+<span id="cb9-18"><a href="#cb9-18" tabindex="-1"></a><span class="co">#&gt; Geometry type: POINT</span></span>
+<span id="cb9-19"><a href="#cb9-19" tabindex="-1"></a><span class="co">#&gt; Dimension:     XY</span></span>
+<span id="cb9-20"><a href="#cb9-20" tabindex="-1"></a><span class="co">#&gt; Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52</span></span>
+<span id="cb9-21"><a href="#cb9-21" tabindex="-1"></a><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span id="cb9-22"><a href="#cb9-22" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 19</span></span>
+<span id="cb9-23"><a href="#cb9-23" tabindex="-1"></a><span class="co">#&gt;      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun</span></span>
+<span id="cb9-24"><a href="#cb9-24" tabindex="-1"></a><span class="co">#&gt;   &lt;int&gt; &lt;date&gt;      &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt; &lt;chr&gt;          &lt;chr&gt; &lt;chr&gt;       &lt;chr&gt;      &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;        </span></span>
+<span id="cb9-25"><a href="#cb9-25" tabindex="-1"></a><span class="co">#&gt; 1     1 2023-07-10   294.      291.    3.25 2m_temperature K     0.1° x 0.1° days       K            mean       mean         </span></span>
+<span id="cb9-26"><a href="#cb9-26" tabindex="-1"></a><span class="co">#&gt; 2     2 2023-07-15   294.      291.    2.24 2m_temperature K     0.1° x 0.1° days       K            mean       mean         </span></span>
+<span id="cb9-27"><a href="#cb9-27" tabindex="-1"></a><span class="co">#&gt; 3     3 2023-08-01   293.      291.    1.74 2m_temperature K     0.1° x 0.1° days       K            mean       mean         </span></span>
+<span id="cb9-28"><a href="#cb9-28" tabindex="-1"></a><span class="co">#&gt; # ℹ 7 more variables: .baseline_years &lt;chr&gt;, .time_span &lt;dbl&gt;, .time_lag &lt;dbl&gt;, .buffer &lt;dbl&gt;, .downsample_factor &lt;dbl&gt;,</span></span>
+<span id="cb9-29"><a href="#cb9-29" tabindex="-1"></a><span class="co">#&gt; #   .source &lt;chr&gt;, geometry &lt;POINT [°]&gt;</span></span>
+<span id="cb9-30"><a href="#cb9-30" tabindex="-1"></a></span>
+<span id="cb9-31"><a href="#cb9-31" tabindex="-1"></a>result_comparisons<span class="sc">$</span>p90_count_above</span>
+<span id="cb9-32"><a href="#cb9-32" tabindex="-1"></a><span class="co">#&gt; Simple feature collection with 3 features and 18 fields</span></span>
+<span id="cb9-33"><a href="#cb9-33" tabindex="-1"></a><span class="co">#&gt; Geometry type: POINT</span></span>
+<span id="cb9-34"><a href="#cb9-34" tabindex="-1"></a><span class="co">#&gt; Dimension:     XY</span></span>
+<span id="cb9-35"><a href="#cb9-35" tabindex="-1"></a><span class="co">#&gt; Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52</span></span>
+<span id="cb9-36"><a href="#cb9-36" tabindex="-1"></a><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span id="cb9-37"><a href="#cb9-37" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 19</span></span>
+<span id="cb9-38"><a href="#cb9-38" tabindex="-1"></a><span class="co">#&gt;      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun</span></span>
+<span id="cb9-39"><a href="#cb9-39" tabindex="-1"></a><span class="co">#&gt;   &lt;int&gt; &lt;date&gt;      &lt;dbl&gt;     &lt;dbl&gt;   &lt;int&gt; &lt;chr&gt;          &lt;chr&gt; &lt;chr&gt;       &lt;chr&gt;      &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;        </span></span>
+<span id="cb9-40"><a href="#cb9-40" tabindex="-1"></a><span class="co">#&gt; 1     1 2023-07-10   294.      295.      14 2m_temperature K     0.1° x 0.1° days       days         mean       p90          </span></span>
+<span id="cb9-41"><a href="#cb9-41" tabindex="-1"></a><span class="co">#&gt; 2     2 2023-07-15   294.      296.       8 2m_temperature K     0.1° x 0.1° days       days         mean       p90          </span></span>
+<span id="cb9-42"><a href="#cb9-42" tabindex="-1"></a><span class="co">#&gt; 3     3 2023-08-01   293.      295.       6 2m_temperature K     0.1° x 0.1° days       days         mean       p90          </span></span>
+<span id="cb9-43"><a href="#cb9-43" tabindex="-1"></a><span class="co">#&gt; # ℹ 7 more variables: .baseline_years &lt;chr&gt;, .time_span &lt;dbl&gt;, .time_lag &lt;dbl&gt;, .buffer &lt;dbl&gt;, .downsample_factor &lt;dbl&gt;,</span></span>
+<span id="cb9-44"><a href="#cb9-44" tabindex="-1"></a><span class="co">#&gt; #   .source &lt;chr&gt;, geometry &lt;POINT [°]&gt;</span></span></code></pre></div>
+<p>To add several indicators or windows to the same data, use
+<code>prefix</code>, which is appended to the names of the output
+columns:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a>result_prefix <span class="ot">&lt;-</span> </span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a>  survey <span class="sc">|&gt;</span></span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a>  gxc<span class="sc">::</span><span class="fu">link_daily</span>(</span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a>    <span class="at">indicator =</span> <span class="st">&quot;2m_temperature&quot;</span>, </span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a>    <span class="at">catalogue =</span> <span class="st">&quot;arco-era5-land-daily&quot;</span>,</span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a>    <span class="at">time_span =</span> <span class="dv">6</span>,</span>
+<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a>    <span class="at">baseline =</span> <span class="fu">c</span>(<span class="st">&quot;1991&quot;</span>, <span class="st">&quot;2020&quot;</span>), </span>
+<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a>    <span class="at">prefix =</span> <span class="st">&quot;temp_7d&quot;</span>, </span>
+<span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a>    <span class="at">verbose =</span> <span class="cn">FALSE</span>, </span>
+<span id="cb10-10"><a href="#cb10-10" tabindex="-1"></a>    <span class="at">path =</span> <span class="st">&quot;path/to/cache&quot;</span></span>
+<span id="cb10-11"><a href="#cb10-11" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb10-12"><a href="#cb10-12" tabindex="-1"></a>  gxc<span class="sc">::</span><span class="fu">link_daily</span>(</span>
+<span id="cb10-13"><a href="#cb10-13" tabindex="-1"></a>    <span class="at">indicator =</span> <span class="st">&quot;2m_temperature&quot;</span>, </span>
+<span id="cb10-14"><a href="#cb10-14" tabindex="-1"></a>    <span class="at">catalogue =</span> arco, </span>
+<span id="cb10-15"><a href="#cb10-15" tabindex="-1"></a>    <span class="at">time_span =</span> <span class="dv">29</span>,</span>
+<span id="cb10-16"><a href="#cb10-16" tabindex="-1"></a>    <span class="at">baseline =</span> <span class="fu">c</span>(<span class="st">&quot;1991&quot;</span>, <span class="st">&quot;2020&quot;</span>), </span>
+<span id="cb10-17"><a href="#cb10-17" tabindex="-1"></a>    <span class="at">prefix =</span> <span class="st">&quot;temp_30d&quot;</span>, </span>
+<span id="cb10-18"><a href="#cb10-18" tabindex="-1"></a>    <span class="at">verbose =</span> <span class="cn">FALSE</span>, <span class="at">path =</span> <span class="st">&quot;path/to/cache&quot;</span></span>
+<span id="cb10-19"><a href="#cb10-19" tabindex="-1"></a>  )</span>
+<span id="cb10-20"><a href="#cb10-20" tabindex="-1"></a><span class="co">#&gt; Error:</span></span>
+<span id="cb10-21"><a href="#cb10-21" tabindex="-1"></a><span class="co">#&gt; ! Objekt &#39;arco&#39; nicht gefunden</span></span>
+<span id="cb10-22"><a href="#cb10-22" tabindex="-1"></a></span>
+<span id="cb10-23"><a href="#cb10-23" tabindex="-1"></a>result_prefix <span class="sc">|&gt;</span> </span>
+<span id="cb10-24"><a href="#cb10-24" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">select</span>(id, .result_temp_7d, .result_temp_30d)</span>
+<span id="cb10-25"><a href="#cb10-25" tabindex="-1"></a><span class="co">#&gt; Error:</span></span>
+<span id="cb10-26"><a href="#cb10-26" tabindex="-1"></a><span class="co">#&gt; ! Objekt &#39;result_prefix&#39; nicht gefunden</span></span></code></pre></div>
+</div>
+<div id="monthly-data" class="section level2">
+<h2>Monthly data</h2>
+<p><code>link_monthly()</code> works the same way at monthly resolution:
+<code>time_span</code> and <code>time_lag</code> count months instead of
+days, and <code>months</code> selects calendar months.
+<code>&quot;count_above&quot;</code> and <code>&quot;count_below&quot;</code> then count
+months.</p>
+<p>The example uses the monthly grids of the German Weather Service,
+which need no registration:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="co"># Mean of the observation month and the 2 months before, compared with</span></span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a><span class="co"># the same months in 1991-2020</span></span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a>result_monthly <span class="ot">&lt;-</span> </span>
+<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a>  <span class="fu">link_monthly</span>(</span>
+<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a>    survey, </span>
+<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a>    <span class="at">indicator =</span> <span class="st">&quot;air_temperature_mean&quot;</span>,</span>
+<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a>    <span class="at">catalogue =</span> <span class="st">&quot;dwd-monthly&quot;</span>, </span>
+<span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a>    <span class="at">time_span =</span> <span class="dv">2</span>,</span>
+<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a>    <span class="at">baseline =</span> <span class="fu">c</span>(<span class="st">&quot;1991&quot;</span>, <span class="st">&quot;2020&quot;</span>), </span>
+<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a>    <span class="at">verbose =</span> <span class="cn">FALSE</span>, </span>
+<span id="cb11-11"><a href="#cb11-11" tabindex="-1"></a>    <span class="at">path =</span> <span class="st">&quot;path/to/cache&quot;</span></span>
+<span id="cb11-12"><a href="#cb11-12" tabindex="-1"></a>  )</span>
+<span id="cb11-13"><a href="#cb11-13" tabindex="-1"></a></span>
+<span id="cb11-14"><a href="#cb11-14" tabindex="-1"></a>result_monthly</span>
+<span id="cb11-15"><a href="#cb11-15" tabindex="-1"></a><span class="co">#&gt; Simple feature collection with 3 features and 18 fields</span></span>
+<span id="cb11-16"><a href="#cb11-16" tabindex="-1"></a><span class="co">#&gt; Geometry type: POINT</span></span>
+<span id="cb11-17"><a href="#cb11-17" tabindex="-1"></a><span class="co">#&gt; Dimension:     XY</span></span>
+<span id="cb11-18"><a href="#cb11-18" tabindex="-1"></a><span class="co">#&gt; Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52</span></span>
+<span id="cb11-19"><a href="#cb11-19" tabindex="-1"></a><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span id="cb11-20"><a href="#cb11-20" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 19</span></span>
+<span id="cb11-21"><a href="#cb11-21" tabindex="-1"></a><span class="co">#&gt;      id date       .study .baseline .result .indicator      .unit .resolution .time_unit .result_unit .study_fun .baseline_fun</span></span>
+<span id="cb11-22"><a href="#cb11-22" tabindex="-1"></a><span class="co">#&gt;   &lt;int&gt; &lt;date&gt;      &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt; &lt;chr&gt;           &lt;chr&gt; &lt;chr&gt;       &lt;chr&gt;      &lt;chr&gt;        &lt;chr&gt;      &lt;chr&gt;        </span></span>
+<span id="cb11-23"><a href="#cb11-23" tabindex="-1"></a><span class="co">#&gt; 1     1 2023-07-10    200      200.   0.433 air_temperatur… degC  1 km x 1 km months     degC         mean       mean         </span></span>
+<span id="cb11-24"><a href="#cb11-24" tabindex="-1"></a><span class="co">#&gt; 2     2 2023-07-15    200      202.  -1.73  air_temperatur… degC  1 km x 1 km months     degC         mean       mean         </span></span>
+<span id="cb11-25"><a href="#cb11-25" tabindex="-1"></a><span class="co">#&gt; 3     3 2023-08-01    207      194.  13.5   air_temperatur… degC  1 km x 1 km months     degC         mean       mean         </span></span>
+<span id="cb11-26"><a href="#cb11-26" tabindex="-1"></a><span class="co">#&gt; # ℹ 7 more variables: .baseline_years &lt;chr&gt;, .time_span &lt;dbl&gt;, .time_lag &lt;dbl&gt;, .buffer &lt;dbl&gt;, .downsample_factor &lt;dbl&gt;,</span></span>
+<span id="cb11-27"><a href="#cb11-27" tabindex="-1"></a><span class="co">#&gt; #   .source &lt;chr&gt;, geometry &lt;POINT [°]&gt;</span></span></code></pre></div>
+</div>
+<div id="output-columns" class="section level2">
+<h2>Output columns</h2>
+<p>Besides <code>.study</code>, <code>.baseline</code>,
+<code>.result</code> and <code>.result_unit</code>, every result
+documents the settings used, for example <code>.study_fun</code>,
+<code>.baseline_fun</code>, <code>.baseline_years</code>,
+<code>.time_span</code>, <code>.months</code>, <code>.time_lag</code>
+and <code>.buffer</code>. Results with different settings can therefore
+be combined with <code>rbind()</code> without losing track of how each
+value was computed.</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

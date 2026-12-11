@@ -7,7 +7,7 @@
 \alias{link_monthly.stars}
 \alias{link_monthly.SpatVector}
 \alias{link_monthly.Spatial}
-\title{Link with ERA5 monthly indicators}
+\title{Link with monthly indicators}
 \usage{
 link_monthly(
   .data,
@@ -27,12 +27,23 @@ link_monthly(
   date_var = "date",
   time_span = 0,
   time_lag = 0,
+  months = NULL,
   buffer = 0,
+  downsample_factor = NULL,
+  downsample_min_buffer = 0,
   baseline = FALSE,
+  baseline_fun = c("mean", "median", "min", "max", "sd", "p05", "p10", "p20", "p80",
+    "p90", "p95"),
+  study_fun = c("mean", "median", "min", "max", "sd", "p05", "p10", "p20", "p80", "p90",
+    "p95"),
+  stat_wrangling = c("deviation", "sd_deviation", "count_above", "count_below"),
+  prefix = NULL,
   catalogue = "reanalysis-era5-land-monthly-means",
   by_hour = FALSE,
   cache = TRUE,
   path = NULL,
+  cache_results = FALSE,
+  results_cache_path = NULL,
   parallel = FALSE,
   chunk_size = 50,
   verbose = TRUE
@@ -44,7 +55,14 @@ link_monthly(
   ...,
   time_span = 0,
   time_lag = 0,
+  months = NULL,
   baseline = FALSE,
+  baseline_fun = c("mean", "median", "min", "max", "sd", "p05", "p10", "p20", "p80",
+    "p90", "p95"),
+  study_fun = c("mean", "median", "min", "max", "sd", "p05", "p10", "p20", "p80", "p90",
+    "p95"),
+  stat_wrangling = c("deviation", "sd_deviation", "count_above", "count_below"),
+  prefix = NULL,
   method = "bilinear",
   catalogue = "reanalysis-era5-land-monthly-means",
   by_hour = FALSE,
@@ -65,179 +83,287 @@ link_monthly(
 \item{.data}{An \code{sf} object containing the spatial data (polygons or points).}
 
 \item{indicator}{Character string specifying the indicator to download
-(e.g., \code{"2m_temperature"}). Allowed indicators differ by catalogue. See
-the \strong{Details} section for available indicators.}
+(e.g., \code{"2m_temperature"} for ERA5 or \code{"air_temperature_mean"} for DWD).
+Allowed indicators differ by catalogue. See the \strong{Details} section for
+available indicators.}
 
-\item{...}{Arguments passed to methods. If \code{.data} is a stars object,
-arguments are passed to \code{link_daily.SpatRaster}, otherwise to
-\code{link_daily.sf}.}
+\item{...}{Arguments passed to methods.}
 
-\item{cache}{Logical value indicating whether to keep the downloaded
-files and restore them when downloading the same file again.
-Enabling caching can speed up functions calls significantly when working
-with the same files repeatedly. See the \strong{Caching} section for details. If
-\code{FALSE}, removes the raw files after processing.}
+\item{cache}{Logical indicating whether to cache downloaded files and
+restore them on repeated calls with the same parameters. Enabling
+caching significantly speeds up repeated calls. If \code{FALSE}, raw files
+are deleted after extraction. Default is \code{TRUE}.}
 
-\item{path}{Character string specifying the directory path where data will
-be downloaded and cached. If \code{NULL}, the directory depends on whether
-caching is enabled. If \code{cache = FALSE}, files are stored in a temporary
-directory (\code{\link{tempdir}}), otherwise they are stored in the user
-directory (\code{\link{R_user_dir}}). Defaults to \code{NULL}.}
+\item{path}{Character string specifying the directory for downloads and
+cache. If \code{NULL} (default), uses a temporary directory when
+\code{cache = FALSE} or the user data directory
+(\code{\link[tools]{R_user_dir}}) when \code{cache = TRUE}.}
 
-\item{parallel}{Logical indicating whether to use parallel processing with
-chunking. See section \strong{Parallel processing} for details. Default is
-\code{FALSE} (i.e., sequential execution).}
+\item{parallel}{Logical indicating whether to use parallel processing.
+See section \strong{Parallel processing} for details. Default is \code{FALSE}.}
 
 \item{chunk_size}{Integer specifying the number of observations per chunk
-when parallelizing. This is the number of rows that is processed
-simultaneously during parallel processing. Setting this to something lower
-than \code{nrow(.data)} increases the total number of parallel processes.
-Default is \code{50}.}
+when parallelising. Default is \code{50}.}
 
-\item{verbose}{Logical value specifiying whether to show informative status
-updates. If \code{FALSE}, suppresses all messages signaled by the function.
-Defaults to \code{TRUE}.}
+\item{verbose}{Logical specifying whether to show informative status
+messages. Default is \code{TRUE}.}
 
-\item{date_var}{Character string specifying the name of the date variable in \code{data}.}
+\item{date_var}{Character string specifying the name of the date variable
+in \code{.data}. Defaults to \code{"date"}.}
 
 \item{time_span}{Integer specifying the time span in days for averaging the
-climate indicator values prior to linking with the spatial data (default
-is \code{0}).}
+climate indicator values prior to linking with the spatial data. A value
+of \code{0} (default) uses only the exact date; a value \code{n > 0} aggregates
+over the date and the \code{n} days before it (\code{n + 1} days in total).}
 
-\item{time_lag}{Integer specifying the time lag in days to shift the
-\code{date_var} backward (default is \code{0}).}
+\item{time_lag}{Integer specifying the time lag to shift the \code{date_var}
+backward before extraction. Default is \code{0}. For \code{link_daily()}, this
+is in \strong{days}. For \code{link_monthly()}, this is in \strong{calendar months}
+(using calendar-aware month arithmetic, e.g. shifting back a month
+from March 31 correctly lands on the last day of February) -- a
+day-based shift wouldn't make sense there, since the date is
+normalized to its containing month before matching against
+monthly-resolution rasters anyway.}
 
-\item{buffer}{Numeric value specifying the buffer radius (in kilometers) to
+\item{months}{Optional integer vector specifying explicit months to use as
+the study period (e.g. \code{c(3, 4, 5)} for spring). The most recent complete
+period before the observation is used, i.e. the selected months must
+end before the month of the observation starts. Months given out of
+calendar order (e.g. \code{c(12, 1, 2)} for winter) span a year boundary.
+Cannot be combined with \code{time_span}.}
+
+\item{buffer}{Numeric value specifying the buffer radius in metres to
 be applied around each geometry. The default is \code{0}, corresponding to a
 direct cell match; values greater than 0 generate a spatial buffer
 around each point for aggregated extraction.}
 
+\item{downsample_factor}{Integer (e.g. \code{5}) or \code{NULL} (default, off).
+If set, an aggregated (coarser-resolution) copy of the downloaded
+raster is built once (and cached across calls sharing the same files
+and factor) and used for polygon (buffer > 0) extraction where
+\code{buffer >= downsample_min_buffer}. Point extraction (\code{buffer = 0})
+always stays at full resolution regardless of this setting. Own
+measurement (5-100km buffers, factor 5) showed <0.1\% relative
+difference vs. full resolution, with a 10-32x extraction speedup.}
+
+\item{downsample_min_buffer}{Numeric, default \code{0}. Only used when
+\code{downsample_factor} is set. Minimum buffer radius (metres) for the
+aggregated raster to be used; buffers smaller than this still use
+full resolution. Default \code{0} means every real buffer (> 0) uses the
+aggregated version, and only point extraction is excluded.}
+
 \item{baseline}{Either \code{FALSE} (default) or a character vector of length 2
-specifying the baseline period in years. For example,
-\code{baseline = c("1980", "2010")} uses the years 1980 to 2010 as the baseline.
-If \code{FALSE}, no baseline calculation is performed.}
+specifying the baseline period as start and end year. For example,
+\code{baseline = c(1980, 2010)} uses the years 1980 to 2010 as the
+baseline. If \code{FALSE}, no baseline calculation is performed.}
 
-\item{catalogue}{Character string specifying which ERA5 catalogue to use.
-Options are \code{"reanalysis-era5-land-monthly-means"}
-or \code{"reanalysis-era5-single-levels-monthly-means"}. The first provides
-higher spatial resolution at 0.1x0.1 degrees but is only available from
-1950 onwards. If you need data before 1950 or if you are working with large
-spatial extents where finer resolution is not required, you can switch to
-the latter.}
+\item{baseline_fun}{Character string or function specifying how baseline
+layers are collapsed to a single reference value. Accepts one of
+\code{"mean"} (default), \code{"median"}, \code{"min"}, \code{"max"}, \code{"sd"}, or percentiles
+\code{"p05"}, \code{"p10"}, \code{"p20"}, \code{"p80"}, \code{"p90"}, \code{"p95"}. A custom function
+is also accepted but will be labelled \code{"custom"} in output metadata.
+Ignored when \code{baseline = FALSE}.
 
-\item{by_hour}{Logical or character. If \code{FALSE} (default), the monthly
-averaged values are derived from the entire day
-(\code{"monthly_averaged_reanalysis"}). If a character string specifying an
-hour (e.g., \code{"03:00"}), then the dataset
-\code{"monthly_averaged_reanalysis_by_hour_of_day"} is used, and only values
-from that hour of the day are included.}
+Can also be a \strong{list} of such values (e.g.
+\code{list("median", "p90")}) to request multiple baseline_fun/
+stat_wrangling combinations in a single call, sharing the (expensive)
+baseline extraction across all of them -- see the \strong{Multiple
+combinations} section below. \code{stat_wrangling} must then also be a list
+of the same length (or length 1, recycled).}
 
-\item{method}{Character string specifying the resampling method to use when
-aligning the downloaded data with the grid. Options include \code{"bilinear"}
-(default), \code{"near"}, \code{"cubic"}, etc. See \code{\link[terra]{resample}} for
-details.}
+\item{study_fun}{Character string or function specifying how focal period
+layers are collapsed to a single summary value. Same options as
+\code{baseline_fun}. Only relevant when \code{time_span > 0}. Default is \code{"mean"}.}
+
+\item{stat_wrangling}{Character string specifying how the focal value is
+compared to the baseline reference value. One of:
+\describe{
+\item{\code{"deviation"}}{Difference between focal value and baseline
+reference value (default).}
+\item{\code{"sd_deviation"}}{Deviation expressed in units of the baseline
+standard deviation (z-score).}
+\item{\code{"count_above"}}{Number of days in the focal period that exceed
+the baseline reference value. Requires \code{time_span > 0}.}
+\item{\code{"count_below"}}{Number of days in the focal period that fall
+below the baseline reference value. Requires \code{time_span > 0}.}
+}
+Ignored when \code{baseline = FALSE}. Can also be a \strong{list}, paired
+positionally with \code{baseline_fun} -- see \strong{Multiple combinations} below.}
+
+\item{prefix}{Character string appended to all output column names
+(e.g. \code{prefix = "temp_7d"} produces \code{.study_temp_7d}, \code{.result_temp_7d}
+etc.). Useful when calling \code{link_daily()} multiple times on the same
+dataset. Default is \code{NULL} (no prefix).}
+
+\item{catalogue}{Character string specifying which catalogue to use.
+Options are \code{"reanalysis-era5-land-monthly-means"} (default),
+\code{"reanalysis-era5-single-levels-monthly-means"}, or \code{"dwd-monthly"}.}
+
+\item{by_hour}{Logical or character specifying whether to use
+hourly-based monthly averages. ERA5 only. If \code{FALSE} (default), monthly
+averages are derived from the entire day. If a character string giving a
+full hour (e.g. \code{"03:00"}), only values from that hour of the day are
+included. Not applicable for DWD catalogues.}
+
+\item{cache_results}{Logical, default \code{FALSE}. If \code{TRUE}, caches the
+final per-date result (after extraction and aggregation) to disk, so a
+crash mid-run only loses whatever hasn't been cached yet, and re-runs
+with identical parameters skip computation entirely for already-cached
+dates. Distinct from \code{cache}, which only caches raw downloaded files --
+this caches the finished output. Not enabled by default because cached
+entries necessarily store the exact geometry of the input observations
+(needed for cache-key uniqueness and an integrity self-check), which
+for survey data can indirectly reveal respondent locations.}
+
+\item{results_cache_path}{Character string, required when
+\code{cache_results = TRUE}. No default is provided deliberately -- the
+storage location for potentially sensitive cached geometry should be
+a conscious choice, not a fallback default.}
+
+\item{method}{Character string specifying the resampling method to use
+when aligning the downloaded raster with the input grid. SpatRaster
+input only. Options include \code{"bilinear"} (default), \code{"near"}, \code{"cubic"},
+etc. See \code{\link[terra]{resample}} for details.}
 }
 \value{
-An object of the input class (i.e. if \code{.data} is an sf dataframe,
-the function returns an sf dataframe) with the original data and appended
-climate indicator values. If a baseline period is specified, additional
-data for baseline values and deviations are included. The output contains
-the following columns / layers:
-
-\itemize{
-\item{\code{.linked}: Linked climate indicator value}
-\item{\code{.baseline}: Linked baseline indicator value (if applicable)}
-\item{\code{.deviation}: Difference between \code{.linked} and \code{.baseline} (if applicable)}
-}
+An object of the same class as \code{.data} with additional columns
+(sf input) or layers (SpatRaster input) containing the linked indicator
+values and associated metadata.
 }
 \description{
-Augments spatio-temporal data with indicators from the
-Copernicus earth observation database (ERA5).
+Augments spatio-temporal data with monthly indicators from the
+Copernicus earth observation database (ERA5) or the German Weather Service
+(DWD).
 The function performs the following pre-/post-processing steps:
 
 \itemize{
 \item{Construct time adjustments (time aggregations, time lags)}
 \item{Compute space adjustments (spatial buffers)}
-\item{Download monthly statistics from Copernicus database}
+\item{Download monthly statistics from the data source}
 \item{Link raster statistics back to input}
 \item{Optionally, add comparative statistics based on a baseline period}
 }
 
-This function interfaces the monthly means of ERA5 indicators. For daily
-statistics see \code{\link{link_daily}}.
+This function interfaces the monthly means of ERA5 and DWD indicators. For
+daily statistics see \code{\link{link_daily}}.
 }
 \details{
-This function interacts with the Copernicus Climate Data Store (CDS) API to
-download ERA5 monthly reanalysis data for a specified climate indicator and
-time period. The input spatial points (an sf object) are first optionally
-buffered (using the \code{buffer} argument) to expand the extraction area. The
-function then determines the geographic extent from the (possibly buffered)
-points and adjusts the time dimension based on the specified \code{date_var},
-\code{time_lag}, and \code{time_span} (all in months). Monthly time sequences are
-constructed assuming that dates correspond to the first day of each month.
-The function downloads the corresponding monthly data (or hourly-based
-monthly averages if \code{by_hour} is specified) and extracts these values for
-each point—using a direct cell match when \code{buffer = 0} or aggregating over
-the buffer area when \code{buffer > 0}. If a baseline period is provided (e.g.,
-\code{baseline = c("1980", "2010")}), baseline monthly statistics are downloaded
-for the specified period and appended as an additional attribute.
-Optionally, deviations between the focal and baseline values may be
-computed.
+For ERA5 catalogues, this function interacts with the Copernicus Climate
+Data Store (CDS) API to download monthly reanalysis data. Requests are
+submitted as individual per-month calls. For DWD catalogues, monthly
+gridded data is downloaded directly from the DWD open data server as
+compressed ASCII grid files and cached as \code{.tif} files.
+
+The input spatial points are first optionally buffered (if \code{buffer > 0}),
+then processed to determine the geographic extent. The time dimension is
+adjusted using \code{time_lag} and \code{time_span} (both in months). If \code{months}
+is specified, an explicit seasonal window is used instead of a rolling
+time span. If a baseline period is provided, baseline statistics are
+downloaded and appended as additional columns.
+
+Output columns are consistently structured regardless of whether a baseline
+is requested — calls without a baseline still produce all columns, with
+\code{NA} in baseline-specific ones, making \code{rbind()} across specifications
+straightforward. See \code{\link{link_daily}} for the daily equivalent.
 
 The following indicators are currently supported:
 
-\tabular{ll}{
-\strong{Land} \tab \strong{Single Levels}\cr
-\code{2m_temperature}                  \tab \code{2m_temperature}                 \cr
-\code{total_precipitation}             \tab \code{10m_u_component_of_wind}        \cr
-\code{10m_u_component_of_wind}         \tab \code{10m_v_component_of_wind}        \cr
-\code{10m_v_component_of_wind}         \tab \code{10m_wind_speed}                 \cr
-\code{leaf_area_index_high_vegetation} \tab \code{total_cloud_cover}              \cr
-\code{leaf_area_index_low_vegetation}  \tab \code{leaf_area_index_high_vegetation}\cr
-\code{snowfall}                        \tab \code{leaf_area_index_low_vegetation}
+\tabular{lll}{
+\strong{ERA5 Land} \tab \strong{ERA5 Single Levels} \tab \strong{DWD}\cr
+\code{2m_temperature}                  \tab \code{2m_temperature}                       \tab \code{air_temperature_mean}\cr
+\code{total_precipitation}             \tab \code{total_precipitation}                  \tab \code{air_temperature_max} \cr
+\code{10m_u_component_of_wind}         \tab \code{10m_u_component_of_wind}              \tab \code{air_temperature_min} \cr
+\code{10m_v_component_of_wind}         \tab \code{10m_v_component_of_wind}              \tab \code{precipitation}       \cr
+\code{leaf_area_index_high_vegetation} \tab \code{instantaneous_10m_wind_gust}          \tab \code{drought_index}       \cr
+\code{leaf_area_index_low_vegetation}  \tab \code{downward_uv_radiation_at_the_surface} \tab                             \cr
+\code{snow_cover}                      \tab \code{total_cloud_cover}                    \tab                             \cr
+\code{snowfall}                        \tab \code{k_index}                              \tab                             \cr
+\tab \code{leaf_area_index_high_vegetation}      \tab                             \cr
+\tab \code{leaf_area_index_low_vegetation}       \tab                             \cr
+\tab \code{snowfall}                             \tab
 }
 }
 \note{
 Users must have a CDS account and have their API key configured for
-\code{ecmwfr}.
+\code{ecmwfr} when using ERA5 catalogues. DWD catalogues require no
+authentication.
 }
+\section{Multiple combinations}{
+
+\code{baseline_fun} and \code{stat_wrangling} can each be given as a \strong{list} to
+request several baseline_fun/stat_wrangling combinations in a single
+call, e.g.:
+\preformatted{
+link_daily(
+  pts, indicator = "air_temperature_mean", catalogue = "dwd-hyras-daily",
+  baseline = c("1961", "1990"),
+  baseline_fun   = list("median", "p90"),
+  stat_wrangling = list("count_above", "count_above")
+)
+}
+Combinations are paired \strong{positionally} (element 1 with element 1,
+element 2 with element 2 -- not a cross product). If one of the two is
+length 1 and the other is longer, the length-1 one is recycled. The
+expensive part of the computation (downloading and extracting baseline
+values) is shared across all combinations; only the final aggregation
+(\code{baseline_fun}/\code{stat_wrangling}) is repeated per combination, on
+already-extracted values.
+
+The return value changes shape when more than one combination is
+requested: instead of a single \code{sf} object, a \strong{named list} of \code{sf}
+objects is returned, one per combination (named
+\code{"{baseline_fun_name}_{stat_wrangling}"}). A single combination (the
+default, and the case when both arguments are given as plain strings/
+functions) continues to return a single \code{sf} object, unchanged from
+previous versions.
+
+This is currently only supported for \code{sf} input, not \code{SpatRaster} input.
+}
+
 \section{Parallel processing}{
 
-This function can use parallel processing with chunking via
-\code{\link[future.apply]{future_lapply}} when \code{parallel = TRUE}. If
-\code{parallel = FALSE}, the function runs sequentially. When \code{parallel = TRUE},
-set your parallel plan (for example, using
-\code{\link[future]{plan}(multisession, workers = 6)})
-before calling this function. If no plan is set before but \code{parallel = TRUE},
-the function will run sequentially through the chunks, which will most
-likely increase duration.
+When \code{parallel = TRUE}, chunked parallel processing is performed via
+\code{\link[future.apply]{future_lapply}}. Set a parallel plan before
+calling this function, for example:
+\code{future::plan(multisession, workers = 4)}.
+If no plan is set, execution falls back to sequential processing through
+the chunks, which is likely slower than \code{parallel = FALSE}.
 }
 
 \examples{
 \dontrun{
 library(sf)
 
-# Create sample point data (sf object)
 pts <- data.frame(
-  lon = c(13.4, 11.6, 9.9),
-  lat = c(52.5, 51.3, 50.1),
-  date = c("2014-08-01", "2014-08-01", "2014-08-01")
+  lon  = c(13.4, 11.6),
+  lat  = c(52.5, 51.3),
+  date = c("2014-08-01", "2014-08-01")
 )
 pts_sf <- st_as_sf(pts, coords = c("lon", "lat"), crs = 4326)
 
-# Example 1: Direct extraction (buffer = 0)
+# Simple extraction
 result1 <- link_monthly(pts_sf, indicator = "2m_temperature")
 
-# Example 2: Aggregated extraction with a 5 km buffer and a baseline period
+# With buffer and baseline
 result2 <- link_monthly(
   pts_sf,
   indicator = "2m_temperature",
-  buffer = 5,
-  baseline = c("1980", "2010")
+  buffer    = 5000,
+  baseline  = c(1980, 2010)
 )
 
-# View the results:
-head(result1)
-head(result2)}
+# Explicit spring months with baseline deviation
+result3 <- link_monthly(
+  pts_sf,
+  indicator = "2m_temperature",
+  months    = c(3, 4, 5),
+  baseline  = c(1980, 2010)
+)
 
+# DWD monthly data
+result4 <- link_monthly(
+  pts_sf,
+  indicator = "air_temperature_mean",
+  catalogue = "dwd-monthly"
+)}
 }

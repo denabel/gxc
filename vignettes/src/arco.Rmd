@@ -1,0 +1,135 @@
+---
+title: "Fast ERA5-Land access with ARCO (experimental)"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Fast ERA5-Land access with ARCO (experimental)}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+  
+```{r, include = FALSE}
+# Source of a precomputed vignette: run vignettes/src/precompile.R
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE)
+
+# Calls write to a local cache via `path = "..."`. The displayed code shows
+# a generic path instead of the local one.
+generic_path <- function(x) {
+  x <- paste(x, collapse = "\n")
+  x <- gsub('\\bpath\\s*=\\s*"[^"]*"', 'path = "path/to/cache"', x, perl = TRUE)
+  gsub("(Storage path: )[^\n]*", "\\1'path/to/cache'", x, perl = TRUE)
+}
+for (hook in c("source", "output", "message")) {
+  local({
+    default <- knitr::knit_hooks$get(hook)
+    knitr::knit_hooks$set(setNames(list(function(x, options) {
+      default(generic_path(x), options)
+    }), hook))
+  })
+}
+```
+
+Requests to the Copernicus Climate Data Store (CDS) pass through a queue
+shared by all users, where a single request can wait for an hour or more.
+Long baselines therefore often take hours, even though the amount of data
+is small.
+
+The European Centre for Medium-Range Weather Forecasts (ECMWF) also offers ERA5-Land in an *Analysis Ready Cloud Optimised* (ARCO)
+format: hourly data stored in small pieces that can be read directly, without
+a queue. The catalogue `"arco-era5-land-daily"` downloads the hourly values
+needed and computes the daily statistics itself. In our tests, linking 100
+points with a 30-day window and a two-year baseline took less than two
+minutes instead of almost an hour.
+
+## Requirements
+
+- A free CDS account and API key, as for all ERA5 catalogueues
+(`set_api_key("ecmwfr")`, see `vignette("era5")`).
+- The packages `curl`, `blosc` and `jsonlite`:
+
+```{r, eval = FALSE}
+install.packages(c("curl", "blosc", "jsonlite"))
+```
+
+## Indicators
+
+ARCO offers more indicators than the CDS daily statistics for ERA5-Land,
+including precipitation, snowfall and radiation:
+
+```{r}
+library(gxc)
+library(dplyr)
+
+all_indicators <- gxc::gxc_indicators()
+
+all_indicators |> 
+  dplyr::filter(catalogue == "arco-era5-land-daily") |> 
+  _$indicator
+```
+
+## Using it
+
+ARCO works like any other daily catalogue. The `statistic` argument
+selects how the 24 hours of a day are combined: `"daily_mean"` (default),
+`"daily_maximum"`, `"daily_minimum"` or `"daily_sum"` for accumulated
+quantities such as precipitation. The examples keep downloaded files in a cache 
+folder set with `path`; replace `"path/to/cache"` with a folder of your choice, 
+or leave out `path` to use the default cache directory.
+
+```{r}
+library(sf)
+
+survey <- 
+  data.frame(
+      id   = 1:3,
+      lon  = c(6.96, 13.40, 11.58),
+      lat  = c(50.94, 52.52, 48.14),
+      date = as.Date(c("2023-07-10", "2023-07-15", "2023-08-01"))
+    ) |> 
+  sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
+
+survey
+
+# Precipitation in the 30 days before each interview compared with the
+# same days in 1991-2020
+result <- 
+  gxc::link_daily(
+    survey, 
+    indicator = "total_precipitation",
+    catalogue = "arco-era5-land-daily",
+    statistic = "daily_sum", 
+    time_span = 30,
+    baseline = c("1991", "2020"), 
+    path = "../gxc_test/vignettes"
+  )
+
+result
+```
+
+The values are mean daily totals in meters; multiply by 1000 for
+millimeters.
+
+## How it works
+
+The ARCO store holds every variable in two layouts: one optimized for long
+periods in small areas, one for short periods in large areas. `gxc`
+estimates which layout requires less data for each request, downloads the
+pieces in parallel and aggregates the hours to days. Each day is cached as
+a separate file, so repeated calls are fast.
+
+## Is it the same data?
+
+Yes. ARCO contains the same ERA5-Land data as the CDS. We compared both
+sources for many settings (statistics, time zones, time windows, buffers
+and baselines): the daily values agree with
+`"derived-era5-land-daily-statistics"` up to floating-point precision, and
+their monthly averages agree with `"reanalysis-era5-land-monthly-means"`.
+
+## Limitations
+
+- The catalogue is **experimental**: its interface and caching may change
+in future versions.
+- The most recent days (about one week) are not yet in the ARCO store.
+Requests for them stop with a message; use
+`"derived-era5-land-daily-statistics"` for these days.
+- Only daily data are available. For monthly values, use the monthly
+catalogues (`vignette("era5")`).

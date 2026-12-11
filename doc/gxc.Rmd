@@ -1,0 +1,226 @@
+---
+title: "Getting started with gxc"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with gxc}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+
+
+`gxc` links social science data, such as geocoded survey addresses, to
+weather and climate indicators. For each observation, it looks up the value
+of an indicator at the observation's location and date, optionally averaged
+over an area around it and compared with a historical baseline.
+
+This vignette shows the basic workflow. The other vignettes show more elaborated approaches.
+
+
+``` r
+library(gxc)
+```
+
+## Finding an indicator
+
+`gxc::gxc_indicators()` lists all indicators and the catalogueues that provide
+them:
+
+
+``` r
+gxc::gxc_indicators()
+#> # A tibble: 65 × 3
+#>    catalogue                                   source indicator                      
+#>    <chr>                                       <chr>  <chr>                          
+#>  1 reanalysis-era5-land-monthly-means          era5   2m_temperature                 
+#>  2 reanalysis-era5-land-monthly-means          era5   total_precipitation            
+#>  3 reanalysis-era5-land-monthly-means          era5   10m_u_component_of_wind        
+#>  4 reanalysis-era5-land-monthly-means          era5   10m_v_component_of_wind        
+#>  5 reanalysis-era5-land-monthly-means          era5   leaf_area_index_high_vegetation
+#>  6 reanalysis-era5-land-monthly-means          era5   leaf_area_index_low_vegetation 
+#>  7 reanalysis-era5-land-monthly-means          era5   snow_cover                     
+#>  8 reanalysis-era5-land-monthly-means          era5   snowfall                       
+#>  9 reanalysis-era5-single-levels-monthly-means era5   2m_temperature                 
+#> 10 reanalysis-era5-single-levels-monthly-means era5   total_precipitation            
+#> # ℹ 55 more rows
+```
+
+`gxc::lookup()` shows how an indicator differs between catalogueues: temporal and
+spatial resolution, coverage, available daily statistics and the unit of
+the returned values.
+
+
+``` r
+gxc::lookup("2m_temperature")
+#> Indicator: 2m_temperature
+#> Catalogues:
+#>   reanalysis-era5-land-monthly-means (era5, monthly)
+#>     Resolution: 0.1° x 0.1°, global (land only)
+#>     Unit:       K
+#> 
+#>   reanalysis-era5-single-levels-monthly-means (era5, monthly)
+#>     Resolution: 0.25° x 0.25°, global
+#>     Unit:       K
+#> 
+#>   derived-era5-land-daily-statistics (era5, daily)
+#>     Resolution: 0.1° x 0.1°, global (land only)
+#>     Statistics: daily_mean, daily_maximum, daily_minimum
+#>     Unit:       K
+#> 
+#>   derived-era5-single-levels-daily-statistics (era5, daily)
+#>     Resolution: 0.25° x 0.25°, global
+#>     Statistics: daily_mean, daily_maximum, daily_minimum
+#>     Unit:       K
+#> 
+#>   arco-era5-land-daily (arco, daily)
+#>     Resolution: 0.1° x 0.1°, global (land only)
+#>     Statistics: daily_mean, daily_maximum, daily_minimum
+#>     Unit:       K
+```
+
+`vignette("choosing-data")` helps to choose an indicator and a catalogueue.
+
+## Preparing your data
+
+`gxc` works with `sf` (points or polygons) or `terra` raster objects that contain a date column, by default called `date`. Here's a basic example using `sf` points data: 
+
+
+``` r
+library(sf)
+
+survey <- 
+    data.frame(
+      id   = 1:3,
+      lon  = c(6.96, 13.40, 11.58),
+      lat  = c(50.94, 52.52, 48.14),
+      date = as.Date(c("2023-07-10", "2023-07-15", "2023-08-01"))
+    ) |> 
+  sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
+
+survey
+#> Simple feature collection with 3 features and 2 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#>   id       date            geometry
+#> 1  1 2023-07-10  POINT (6.96 50.94)
+#> 2  2 2023-07-15  POINT (13.4 52.52)
+#> 3  3 2023-08-01 POINT (11.58 48.14)
+```
+
+## Access to the data
+
+catalogues from the Copernicus Climate Data Store (all `ERA5` catalogues)
+require a free account. Store your API key once with:
+
+
+``` r
+gxc::set_api_key("ecmwfr")
+```
+
+The DWD catalogues for Germany need no registration.
+
+## Linking
+
+`gxc::link_daily()` adds, for example, the daily mean temperature on the day of
+each observation:
+
+
+``` r
+result <- gxc::link_daily(survey, indicator = "2m_temperature")
+#> ── Link with daily indicators ────────────────────────────────────────────────────────────────────────────────────────────────
+#> Indicator: "2m_temperature"
+#> Catalogue: "derived-era5-land-daily-statistics"
+#> Time span: 0
+#> Months: "(none)"
+#> Time lag: 0
+#> Baseline: "none"
+#> Baseline function: "mean"
+#> Study function: "mean"
+#> Stat wrangling: "deviation"
+#> Prefix: "(none)"
+#> Observations: 3
+#> Buffer: "0 m"
+#> Caching enabled: TRUE
+#> Storage path: 'path/to/cache'
+#> 
+#> ℹ Observations clustered across 3 unique dates.
+#> Submitting observation requests (3 days)...                                            ✔ Restored 2/2 files from cache.
+#> Submitting observation requests (3 days)...                                            ✔ Done. 3 observations across 3 dates linked in 0.1s.
+```
+
+The result is the input data with additional columns. `.study` holds the
+linked value and other attributes such as `.unit`, its unit, and `.source`, a 
+citation of the dataset.
+
+
+``` r
+result
+#> Simple feature collection with 3 features and 18 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 3 × 19
+#>      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun
+#>   <int> <date>      <dbl>     <dbl>   <dbl> <chr>          <chr> <chr>       <chr>      <chr>        <chr>      <chr>        
+#> 1     1 2023-07-10   295.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         mean       <NA>         
+#> 2     2 2023-07-15   301.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         mean       <NA>         
+#> 3     3 2023-08-01   290.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         mean       <NA>         
+#> # ℹ 7 more variables: .baseline_years <chr>, .time_span <dbl>, .time_lag <dbl>, .buffer <dbl>, .downsample_factor <dbl>,
+#> #   .source <chr>, geometry <POINT [°]>
+```
+
+Typical extensions (other time windows, baselines, indicators or
+catalogues):
+
+
+``` r
+# Mean over the 30 days before each observation, within 10 km
+gxc::link_daily(
+  survey, 
+  indicator = "2m_temperature",
+  time_span = 30, 
+  buffer = 10000
+)
+
+# Deviation from the same calendar days in 1991-2020
+gxc::link_daily(
+  survey, 
+  indicator = "2m_temperature",
+  time_span = 30, 
+  baseline = c("1991", "2020")
+)
+
+# Daily precipitation totals, read without the CDS request queue
+gxc::link_daily(
+  survey, 
+  indicator = "total_precipitation",
+  catalogue = "arco-era5-land-daily", 
+  statistic = "daily_sum"
+)
+
+# Monthly values for Germany at 1 km from the German Weather Service
+gxc::link_monthly(
+  survey, 
+  indicator = "air_temperature_mean",
+  catalogue = "dwd-monthly"
+)
+```
+
+## Caching
+
+Downloaded files are kept in a cache directory (see `?gxc::link_daily`,
+arguments `cache` and `path`), so repeated calls with the same data do not
+download again. Use `cache = FALSE` to work in a temporary directory
+instead.
+
+## Learn more
+
+- `vignette("choosing-data")`: which indicator and catalogueue to use
+- `vignette("time-windows-and-baselines")`: time windows, baselines,
+  anomalies and counts
+- `vignette("era5")`, `vignette("arco")`, `vignette("dwd")`: the data
+  sources in detail
+- `vignette("large-datasets")`: caching, speed and parallel processing

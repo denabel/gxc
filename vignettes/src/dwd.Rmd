@@ -1,0 +1,129 @@
+---
+title: "Data of the German Weather Service (DWD)"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Data of the German Weather Service (DWD)}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+# Source of a precomputed vignette: run vignettes/src/precompile.R
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE)
+
+# Calls write to a local cache via `path = "..."`. The displayed code shows
+# a generic path instead of the local one.
+generic_path <- function(x) {
+  x <- paste(x, collapse = "\n")
+  x <- gsub('\\bpath\\s*=\\s*"[^"]*"', 'path = "path/to/cache"', x, perl = TRUE)
+  gsub("(Storage path: )[^\n]*", "\\1'path/to/cache'", x, perl = TRUE)
+}
+for (hook in c("source", "output", "message")) {
+  local({
+    default <- knitr::knit_hooks$get(hook)
+    knitr::knit_hooks$set(setNames(list(function(x, options) {
+      default(generic_path(x), options)
+    }), hook))
+  })
+}
+```
+
+For data in Germany, the German Weather Service (Deutscher Wetterdienst,
+DWD) provides gridded data at a resolution of 1 km, derived from its dense
+network of weather stations. They are more detailed than ERA5 and need no
+registration. They are downloaded directly from the
+[DWD open data server](https://opendata.dwd.de/).
+
+## Catalogues and indicators
+
+| Catalogue | Time step | Indicators |
+|---|---|---|
+| `dwd-hyras-daily` | day | `air_temperature_mean`, `air_temperature_max`, `air_temperature_min`, `precipitation` |
+| `dwd-monthly` | month | the same, plus `drought_index` |
+
+Temperatures are in degrees Celsius, precipitation in millimeters (daily
+or monthly totals). `lookup()` shows the details:
+
+```{r}
+library(gxc)
+
+gxc::lookup("precipitation")
+```
+
+The data cover Germany only. Locations outside Germany get no value.
+
+## Example data
+
+```{r}
+library(sf)
+
+survey <- 
+    data.frame(
+      id   = 1:3,
+      lon  = c(6.96, 13.40, 11.58),
+      lat  = c(50.94, 52.52, 48.14),
+      date = as.Date(c("2023-07-10", "2023-07-15", "2023-08-01"))
+    ) |> 
+  sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
+
+survey
+```
+
+The examples below keep downloaded files in a cache folder set with
+`path`; replace `"path/to/cache"` with a folder of your choice, or leave
+out `path` to use the default cache directory.
+
+## Daily data
+
+The daily HYRAS data are published as one file per year and variable. The
+first request for a year downloads the whole year once, which can take a
+while; afterwards, all days of that year are read from the cache.
+
+```{r}
+# Highest daily maximum temperature in the week before each interview,
+# averaged over 10 km around the location
+result_daily <- 
+  gxc::link_daily(
+    survey, 
+    indicator = "air_temperature_max",
+    catalogue = "dwd-hyras-daily", 
+    time_span = 6,
+    study_fun = "max", 
+    buffer = 10000,
+    path = "../../../gxc_test/vignettes"
+  )
+
+result_daily
+```
+
+`statistic` and `time_zone` do not apply: the DWD already provides daily
+values.
+
+## Monthly data
+
+The monthly grids are small and fast to download, which makes them well
+suited for long baselines:
+
+```{r}
+# Precipitation of the last complete summer compared with 1991-2020
+result_monthly <- 
+  gxc::link_monthly(
+    survey, 
+    indicator = "precipitation",
+    catalogue = "dwd-monthly", 
+    months = c(6, 7, 8),
+    baseline = c("1961", "1990"), 
+    path = "../../../gxc_test/vignettes"
+    )
+
+result_monthly
+```
+
+`.study` is the mean monthly total of June to August 2022, `.result` its
+deviation from the mean of the same months in 1961 to 1990 (in mm per
+month).
+
+## Further reading
+
+- `vignette("time-windows-and-baselines")` for time windows and baselines
+- [DWD Climate Data Center](https://opendata.dwd.de/climate_environment/CDC/)

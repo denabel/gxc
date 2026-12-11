@@ -138,7 +138,7 @@ days <- function(x = 1) {
 #' @returns A string
 #' @noRd
 num_keys <- function(x) {
-  as.character(sort(unique(x)))
+  as.character(unique(x))
 }
 
 
@@ -303,11 +303,24 @@ local_cdf <- function(raster,
 #' @return The input SpatRaster with its time dimension updated. On disk, the
 #'   original file is replaced by the new file with time information.
 #' @noRd
-raster_timestamp <- function(raster, days, months, years) {
+raster_timestamp <- function(raster, days, months, years, span = NULL) {
   terra::depth(raster) <- NULL
-  valid_dates <- make_dates(years, months, days)
-  valid_dates <- format(sort(valid_dates), "%Y-%m-%d")
-  terra::time(raster) <- as.Date(valid_dates)
+
+  if (!is.null(span)) {
+    valid_dates <- sort(unique(as_date(span)))
+  } else {
+    valid_dates <- make_dates(years, months, days)
+    valid_dates <- as.Date(sort(valid_dates))
+  }
+
+  if (length(valid_dates) != terra::nlyr(raster)) {
+    cli::cli_abort(c(
+      "Number of dates ({length(valid_dates)}) does not match number of raster layers ({terra::nlyr(raster)}).",
+      "i" = "Expected {terra::nlyr(raster)} dates, got {length(valid_dates)}."
+    ))
+  }
+
+  terra::time(raster) <- valid_dates
   raster
 }
 
@@ -340,8 +353,55 @@ metags_sanitize <- function(raster) {
 
 fail_if_test <- function() {
   if (isTRUE(getOption(".__gxc_fail_on_request__.", FALSE))) {
-    stop("Code has ben run in a test where this code should not be running!")
+    stop("Code has been run in a test where this code should not be running!")
   }
+}
+
+
+# Creates an empty (no-coordinate) sf geometry of the given type -- used
+# by left_merge() below to pad unmatched rows in a spatial column with a
+# valid placeholder, rather than plain NA (which sf::st_as_sfc() can't
+# combine with real geometries of a specific type).
+# .write_raster_atomic ----
+# Writes a raster to `path` atomically: writes to a temporary file first,
+# then renames into place. A process killed mid-write (crash, manual
+# interrupt, OOM) leaves at most a stray ".tmp" file, never a truncated/
+# corrupt file under the FINAL name -- terra can sometimes open such a
+# corrupt file without an immediate error, only to crash later with a
+# broken internal pointer ("NULL value passed as symbol address", from
+# e.g. terra::time()) when a property is accessed on it. Used for the DWD
+# daily/monthly cache writes in requests.R; any future raster-writing
+# cache path should use this instead of a direct terra::writeRaster()
+# call.
+.write_raster_atomic <- function(r, path, ...) {
+  # terra::writeRaster() guesses the output file FORMAT from the file
+  # EXTENSION -- a naive paste0(path, ".tmp") replaces/hides that
+  # extension (e.g. "foo.tif" -> "foo.tif.tmp", ending in ".tmp"),
+  # causing "[writeRaster] cannot guess file type from filename". The
+  # temp name must keep the original extension at the end instead
+  # (e.g. "foo.tif" -> "foo.tmp.tif").
+  ext      <- tools::file_ext(path)
+  base     <- tools::file_path_sans_ext(path)
+  tmp_path <- if (nzchar(ext)) paste0(base, ".tmp.", ext) else paste0(path, ".tmp")
+
+  terra::writeRaster(r, tmp_path, overwrite = TRUE, ...)
+  file.rename(tmp_path, path)
+  invisible(path)
+}
+
+
+make_empty_geometry <- function(type) {
+  wkt <- switch(type,
+                POINT               = "POINT EMPTY",
+                MULTIPOINT          = "MULTIPOINT EMPTY",
+                LINESTRING          = "LINESTRING EMPTY",
+                MULTILINESTRING     = "MULTILINESTRING EMPTY",
+                POLYGON             = "POLYGON EMPTY",
+                MULTIPOLYGON        = "MULTIPOLYGON EMPTY",
+                GEOMETRYCOLLECTION  = "GEOMETRYCOLLECTION EMPTY",
+                "GEOMETRYCOLLECTION EMPTY"
+  )
+  sf::st_as_sfc(wkt)[[1]]
 }
 
 
@@ -384,12 +444,251 @@ psum <- function(..., na.rm=FALSE) {
   res
 }
 
+# Session-scoped raster caches, at two levels:
+# 1. .raster_memo_cache: whole file-SET level (exact repeat requests, e.g.
+#    the same indicator + baseline years + months across many grid specs,
+#    return the assembled stack instantly).
+# 2. .raster_file_cache: individual FILE level, so a DIFFERENT but
+#    overlapping file-set (e.g. two baseline periods that share some years,
+#    like 1961-1990 and 1981-2010) can reuse the individual files it has in
+#    common instead of re-reading them, even though the two file-sets as a
+#    whole are different cache entries.
+.raster_memo_cache <- new.env(parent = emptyenv())
+.raster_file_cache  <- new.env(parent = emptyenv())
 
-supscript <- function(x) {
-  matches <- gregexpr("(\\*\\*.+?)(?:\\s|$)", x)
-  substrings <- regmatches(x, matches)[[1]]
-  substrings <- gsub("**", "", substrings, fixed = TRUE)
-  substrings <- common::supsc(substrings)
-  regmatches(x, matches) <- list(substrings)
-  x
+.file_cache_key <- function(path) {
+  rlang::hash(list(path, file.mtime(path)))
+}
+
+#' Safely loads a vector of raster file paths into a single SpatRaster,
+#' resampling to a common extent if files have mismatched extents.
+#' Memoized at two levels (file-set and individual-file, see
+#' .raster_memo_cache/.raster_file_cache above): repeated calls with the
+#' EXACT same set of file paths return instantly, and calls with a
+#' DIFFERENT but overlapping set of files only re-read the files that
+#' aren't already cached individually.
+#' @noRd
+.safe_rast <- function(paths) {
+  if (length(paths) == 1) return(terra::rast(paths))
+
+  # Cache key: hash of the sorted path vector PLUS each file's modification
+  # time (computed on the SAME sorted order, so the key is stable
+  # regardless of the order paths happen to arrive in). Including mtime
+  # means that if a file gets re-downloaded/overwritten during the same
+  # session (e.g. replacing a corrupted slice) the key changes and the
+  # cache correctly rebuilds, instead of silently serving a stale cached
+  # raster for the same path. file.mtime() is a cheap stat() call per file
+  # (milliseconds for thousands of files) -- nowhere near the cost of
+  # actually opening them.
+  sorted_paths <- sort(paths)
+  set_key      <- rlang::hash(list(sorted_paths, file.mtime(sorted_paths)))
+
+  if (exists(set_key, envir = .raster_memo_cache, inherits = FALSE)) {
+    return(get(set_key, envir = .raster_memo_cache, inherits = FALSE))
+  }
+
+  # Not an exact file-set match -- check the file-level cache for each
+  # individual path, in the ORIGINAL (not sorted) order, since the final
+  # stack must match `paths`' order.
+  cached_layers <- vector("list", length(paths))
+  missing_idx   <- integer(0)
+
+  for (idx in seq_along(paths)) {
+    fk <- .file_cache_key(paths[idx])
+    if (exists(fk, envir = .raster_file_cache, inherits = FALSE)) {
+      cached_layers[[idx]] <- get(fk, envir = .raster_file_cache, inherits = FALSE)
+    } else {
+      missing_idx <- c(missing_idx, idx)
+    }
+  }
+
+  if (length(missing_idx) > 0) {
+    # Fast path: try loading all still-missing files in a single vectorized
+    # call (see earlier fix -- this is what made a single .safe_rast() call
+    # itself ~23s for 2760 files, down from opening each file individually).
+    loaded <- tryCatch(terra::rast(paths[missing_idx]), error = function(e) NULL)
+
+    if (!is.null(loaded) && terra::nlyr(loaded) == length(missing_idx)) {
+      for (j in seq_along(missing_idx)) {
+        idx   <- missing_idx[j]
+        layer <- loaded[[j]]
+        cached_layers[[idx]] <- layer
+        assign(.file_cache_key(paths[idx]), layer, envir = .raster_file_cache)
+      }
+    } else {
+      # Something's actually mismatched among the newly-loaded files
+      # themselves -- load individually rather than vectorized.
+      for (idx in missing_idx) {
+        r <- terra::rast(paths[idx])
+        cached_layers[[idx]] <- r
+        assign(.file_cache_key(paths[idx]), r, envir = .raster_file_cache)
+      }
+    }
+  }
+
+  # Always verify ALL layers -- both freshly loaded above AND pulled from
+  # the individual-file cache -- share a common geometry before combining,
+  # regardless of whether any file needed loading this time. Layers
+  # retrieved from .raster_file_cache can originate from an entirely
+  # different earlier .safe_rast() call; nothing guarantees they share
+  # the same grid as this call's other files just because each was
+  # individually fine in its own original context. Skipping this check
+  # whenever missing_idx happened to be empty (previous version) let
+  # genuinely mismatched cached layers reach do.call(c, ...) directly,
+  # which errors with "extents do not match" instead of resampling.
+  reference <- cached_layers[[1]]
+  mismatched <- !vapply(cached_layers, function(r) {
+    terra::compareGeom(r, reference, stopOnError = FALSE)
+  }, logical(1))
+
+  if (any(mismatched)) {
+    cached_layers <- lapply(cached_layers, function(r) {
+      if (!terra::compareGeom(r, reference, stopOnError = FALSE)) {
+        terra::resample(r, reference, method = "bilinear")
+      } else {
+        r
+      }
+    })
+  }
+
+  result <- do.call(c, cached_layers)
+  assign(set_key, result, envir = .raster_memo_cache)
+  result
+}
+
+#' Extracts study values from raster_values — handles both the case where
+#' raster_values is a single dataframe (all observations share the same
+#' link_date and time_span == 0) and a list (all other cases)
+#' @noRd
+.extract_study_values <- function(raster_values, study_fun) {
+  if (is.data.frame(raster_values)) {
+    raster_values[[1]]
+  } else {
+    sapply(raster_values, function(x) {
+      if (is.numeric(x) && length(x) > 1) study_fun(x)
+      else if (is.data.frame(x)) x[1, 1]
+      else as.numeric(x)
+    })
+  }
+}
+
+.raster_coarse_cache <- new.env(parent = emptyenv())  # NEU: aggregierte (downgesampelte) Version, pro (Dateisatz, downsample_factor)
+
+# Loads a vector of raster file paths into a single SpatRaster and sets the
+# time dimension if not already present. For daily rasters the full date is
+# used; for monthly rasters only the first of the month.
+#
+# downsample_factor (NULL by default = off): if given, an aggregated
+# (coarser-resolution) version is computed ONCE per (file set,
+# downsample_factor) combination -- cached separately in
+# .raster_coarse_cache, so repeated calls sharing the same files and factor
+# (e.g. across many grid specs using the same baseline period) don't pay
+# the terra::aggregate() cost more than once. The coarse version is
+# attached as an attribute on the returned raster (confirmed to survive
+# subsetting via `r[[idx]]`), so .extract_values() can pick it up later
+# without needing it threaded through as a separate argument everywhere.
+.load_climate_raster <- function(paths, span, daily = TRUE, downsample_factor = NULL) {
+  r <- .safe_rast(paths)
+  if (!inherits(terra::time(r), "POSIXt")) {
+    r <- raster_timestamp(
+      r,
+      days   = if (daily) format(span, "%d") else "01",
+      months = format(span, "%m"),
+      years  = format(span, "%Y"),
+      span   = span
+    )
+  }
+
+  if (!is.null(downsample_factor)) {
+    sorted_paths  <- sort(paths)
+    coarse_key    <- rlang::hash(list(sorted_paths, file.mtime(sorted_paths), downsample_factor))
+
+    r_coarse <-
+      if (exists(coarse_key, envir = .raster_coarse_cache, inherits = FALSE)) {
+        get(coarse_key, envir = .raster_coarse_cache, inherits = FALSE)
+      } else {
+        aggregated <- terra::aggregate(r, fact = downsample_factor, fun = "mean", na.rm = TRUE)
+        assign(coarse_key, aggregated, envir = .raster_coarse_cache)
+        aggregated
+      }
+
+    attr(r, "coarse") <- r_coarse
+  }
+
+  r
+}
+
+
+# Computes the baseline date span from a baseline year range and an
+# observation span. For daily data the month-day is preserved; for monthly
+# data dates are normalised to the first of the month.
+.compute_baseline_span <- function(baseline, obs_span, daily = TRUE) {
+  baseline_years <- format(
+    make_dates(seq(baseline[1], baseline[2]), months = 1, days = 1),
+    "%Y"
+  )
+  sort(unique(do.call(c, lapply(baseline_years, function(y) {
+    if (daily) {
+      as.Date(paste(y, format(obs_span, "%m-%d"), sep = "-"))
+    } else {
+      as.Date(paste(y, format(obs_span, "%m"), "01", sep = "-"))
+    }
+  }))))
+}
+
+
+# Writes metadata columns to an sf result dataframe. Returns the modified
+# dataframe.
+.write_metadata_sf <- function(.data,
+                               prefix,
+                               indicator,
+                               catalogue,
+                               baseline,
+                               stat_wrangling,
+                               study_fun_name,
+                               baseline_fun_name,
+                               time_span,
+                               time_lag,
+                               buffer,
+                               time_unit,
+                               months                 = NULL,
+                               downsample_factor      = NULL,
+                               downsample_min_buffer  = 0,
+                               statistic              = NULL) {
+  .data[[.col("indicator",      prefix)]] <- indicator
+  .data[[.col("unit",           prefix)]] <-
+    .indicator_unit(indicator, catalogue, statistic)
+  .data[[.col("resolution",     prefix)]] <-
+    .catalogue_resolution[[catalogue]] %||% NA_character_
+  .data[[.col("time_unit",      prefix)]] <- time_unit
+  .data[[.col("result_unit",    prefix)]] <-
+    if (isFALSE(baseline)) NA_character_ else .result_unit(stat_wrangling, indicator, catalogue, statistic)
+  .data[[.col("study_fun",      prefix)]] <- study_fun_name
+  .data[[.col("baseline_fun",   prefix)]] <-
+    if (isFALSE(baseline)) NA_character_ else baseline_fun_name
+  .data[[.col("baseline_years", prefix)]] <-
+    if (isFALSE(baseline)) NA_character_ else paste0(baseline[1], "-", baseline[2])
+  .data[[.col("time_span",      prefix)]] <- time_span
+  if (!is.null(months)) {
+    .data[[.col("months",       prefix)]] <-
+      if (is.null(months)) NA_character_ else paste(months, collapse = ",")
+  }
+  .data[[.col("time_lag",       prefix)]] <- time_lag
+  .data[[.col("buffer",         prefix)]] <- buffer
+  # NA if downsampling wasn't requested at all, NA if requested but not
+  # actually applied for this call (buffer = 0, i.e. point extraction --
+  # always full resolution regardless -- or buffer < downsample_min_buffer),
+  # otherwise the factor that was genuinely used. Distinguishing "feature
+  # off" from "feature on but not applicable here" matters for
+  # reproducibility -- a reader should be able to tell from the data alone
+  # whether a given result used the native or an aggregated resolution.
+  .data[[.col("downsample_factor", prefix)]] <-
+    if (!is.null(downsample_factor) && buffer > 0 && buffer >= downsample_min_buffer) {
+      downsample_factor
+    } else {
+      NA_real_
+    }
+  .data[[.col("source",         prefix)]] <-
+    .catalogue_citation(catalogue, indicator)
+  .data
 }

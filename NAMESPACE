@@ -12,7 +12,16 @@ S3method(link_monthly,Spatial)
 S3method(link_monthly,sf)
 S3method(link_monthly,stars)
 S3method(print,gxc_indicator)
+export(gxc_indicators)
 export(link_daily)
 export(link_monthly)
+export(lookup)
 export(set_api_key)
-importFrom(ecmwfr,wf_request)
+importFrom(stats,
+  median,
+  sd
+)
+importFrom(utils,
+  capture.output,
+  download.file
+)

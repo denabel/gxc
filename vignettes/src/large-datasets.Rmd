@@ -1,0 +1,147 @@
+---
+title: "Large datasets: caching, speed and parallel processing"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Large datasets: caching, speed and parallel processing}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+
+# Local paths are replaced by a generic one in the displayed code
+# (`path = "..."`) and in the printed messages ("Storage path: ...").
+# generic_path <- function(x) {
+#   x <- paste(x, collapse = "\n")
+#   x <- gsub('\\bpath\\s*=\\s*"[^"]*"', 'path = "path/to/cache"', x, perl = TRUE)
+#   gsub("(Storage path: )[^\n]*", "\\1'path/to/cache'", x, perl = TRUE)
+# }
+# for (hook in c("source", "output", "message")) {
+#   local({
+#     default <- knitr::knit_hooks$get(hook)
+#     knitr::knit_hooks$set(setNames(list(function(x, options) {
+#       default(generic_path(x), options)
+#     }), hook))
+#   })
+# }
+```
+
+Linking thousands of observations, long baselines or large buffers can
+take a while. Two steps dominate the run time: **downloading** the data
+and **extracting** the values for each observation. This vignette shows how
+to speed up both. The examples assume an `sf` object `survey` with a `date`
+column, as in `vignette("gxc")`.
+
+## Downloads
+
+### Cache
+
+With `cache = TRUE` (default), every downloaded file is kept and reused by
+later calls that need the same data. By default, files are stored in the
+user data directory of `gxc`:
+
+```{r}
+tools::R_user_dir("gxc", which = "data")
+```
+
+Use `path` to choose another directory, for example on a larger disk or
+shared within a project:
+
+```{r}
+gxc::link_daily(survey, indicator = "2m_temperature", path = "~/climate-cache")
+```
+
+With `cache = FALSE`, files are downloaded to a temporary directory and
+deleted afterwards. To free disk space, delete the cache directory:
+
+```{r}
+unlink(tools::R_user_dir("gxc", which = "data"), recursive = TRUE)
+```
+
+### Choosing a fast catalogue
+
+- For daily ERA5-Land data, `"arco-era5-land-daily"` avoids the request
+  queue of the Copernicus Climate Data Store and is usually much faster,
+  especially for long baselines (`vignette("arco")`).
+- If monthly values are sufficient, monthly catalogues download far less
+  data than daily ones.
+- For Germany, the monthly DWD grids are small and fast
+  (`vignette("dwd")`).
+
+### Fewer dates, smaller areas
+
+`gxc` downloads each needed day once for the area covering all
+observations. Data spread over a few days or a small region download much
+faster than data spread over many years or the whole world. A long
+baseline multiplies the number of days by the number of baseline years.
+
+## Extraction
+
+### Buffers and downsampling
+
+With `buffer`, values are averaged over all grid cells within the given
+radius (in meters). Large buffers on fine grids, such as the 1 km DWD data,
+cover many cells and slow down the extraction. `downsample_factor`
+aggregates the grid before extraction, e.g. `downsample_factor = 5` turns
+1 km into 5 km cells:
+
+```{r}
+gxc::link_daily(
+  survey, 
+  indicator = "air_temperature_mean",
+  catalogue = "dwd-hyras-daily", 
+  buffer = 50000,
+  downsample_factor = 5
+)
+```
+
+In our tests with buffers of 5 to 100 km, this made the extraction 10 to
+30 times faster, with relative differences well below 0.3%. Point
+extraction (`buffer = 0`) is never downsampled. `downsample_min_buffer`
+sets the smallest buffer for which downsampling is used. The column
+`.downsample_factor` records the factor actually applied.
+
+### Parallel processing
+
+`gxc` can extract in parallel using the
+[`future`](https://future.futureverse.org/) framework. Choose a plan and set
+`parallel = TRUE`:
+
+```{r}
+future::plan(future::multisession, workers = 4)
+
+gxc::link_daily(
+  survey, 
+  indicator = "2m_temperature",
+  parallel = TRUE, 
+  chunk_size = 100
+)
+
+future::plan(future::sequential)
+```
+
+`chunk_size` sets how many observations are processed per task. Parallel
+processing pays off for large datasets with many dates or large extents;
+for small datasets the overhead can outweigh the gain. It speeds up the
+extraction only, not the downloads.
+
+## Results cache
+
+For very long runs, `cache_results = TRUE` stores the finished result of
+each date, so a crash only loses the dates not yet processed, and a re-run
+with identical settings skips them:
+
+```{r}
+gxc::link_daily(
+  survey, 
+  indicator = "2m_temperature",
+  cache_results = TRUE,
+  results_cache_path = "~/project/gxc-results"
+)
+```
+
+The cached results contain the geometries of the observations. For survey
+data, these can reveal respondents' locations, so `results_cache_path` has
+no default: store it where the original data may be stored, and outside
+version control.

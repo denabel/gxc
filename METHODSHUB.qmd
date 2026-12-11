@@ -1,0 +1,359 @@
+---
+title: "gxc: Linking social science data to weather and climate data"
+format:
+  html:
+    toc: true
+execute:
+  message: false
+  warning: false
+---
+
+## Description
+
+For many researchers in the social sciences, **Earth observation (EO)**
+data is a black box. Using it requires knowing where suitable data are,
+how to access them, how to handle large spatio-temporal raster data and
+how to combine them with existing social science datasets. **`gxc`**
+closes this gap with an R package that links georeferenced and dated
+social science data, such as survey responses or social media posts, to
+weather and climate indicators.
+
+For each observation, `gxc` extracts the value of an indicator at the
+observation's location and date. Five attributes control the link:
+
+- **indicator**: what to measure, e.g. temperature, precipitation, wind,
+  snow, soil moisture or radiation;
+- **intensity**: how the hours of a day or the days of a period are
+  summarised, e.g. mean, maximum or sum;
+- **focal time period**: the day of the observation or a window of days or
+  months before it, e.g. the 30 days before an interview or the last
+  complete summer;
+- **baseline period**: the same calendar days in a reference period, e.g.
+  1991 to 2020, to measure whether the focal period was unusual (anomalies,
+  z-scores, counts of hot or dry days);
+- **spatial buffer**: an area around each location over which values are
+  averaged.
+
+![Major attributes for indicator specification](methodshub/figures/attribute_tree.png){fig-alt="Tree diagram of the five attributes for specifying an indicator: indicator type, intensity, focal time period, baseline period and spatial buffer" height="400"}
+
+The data come from the **Copernicus Climate Change Service** (ERA5 and
+ERA5-Land reanalysis, worldwide, from 1940 and 1950) and the **German
+Weather Service (DWD)** (gridded data for Germany at 1 km). A reanalysis
+combines a weather model with past observations from weather stations,
+satellites, balloons and ships, and so provides consistent values for
+every place and every hour, also where no weather station exists.
+
+`gxc` follows FAIR and Open Science principles: every result documents
+the settings used and contains a citation of the dataset. Tutorials and
+an overview of all indicators are available in the
+[online compendium](https://denabel.github.io/gxc_pages/).
+
+## Use Cases
+
+Several research areas in the social sciences benefit from linking EO
+data, among them environmental social sciences, political attitudes and
+behaviour, conflict and peace research, policy studies, economic
+development and inequality, and public health.
+
+- **Extreme weather and attitudes.**
+  [Hoffmann et al. (2022)](https://doi.org/10.1038/s41558-021-01263-8)
+  analyse how experiencing climate anomalies and extremes influences
+  environmental attitudes and vote intention in Europe by combining
+  climatological, survey and parliamentary data. With `gxc`, such
+  anomalies can be computed for each respondent from the date and place of
+  the interview.
+- **Digital behavioural data.** Georeferenced posts and search behaviour
+  make it possible to study how people react to the weather they
+  experience.
+  [Kirilenko et al. (2015)](https://doi.org/10.1016/j.gloenvcha.2014.11.003)
+  relate temperature anomalies to tweets on climate change in the US;
+  later studies followed for Spain
+  ([Mumenthaler et al. 2021](https://doi.org/10.1016/j.gloenvcha.2021.102286))
+  and the UK ([Young et al. 2025](https://doi.org/10.1038/s41598-024-82384-w)).
+- **Economic development.**
+  [García-León et al. (2021)](https://doi.org/10.1038/s41467-021-26050-z)
+  estimate the economic impacts of heatwaves in Europe.
+
+## Input Data
+
+`gxc` takes georeferenced data with a date:
+
+- an `sf` object with points (e.g. respondents' locations) or polygons
+  (e.g. municipalities or countries) and a date column, by default called
+  `date`; or
+- a `SpatRaster` with a time dimension.
+
+The example under [How to Use](#how-to-use) creates its input data
+directly in the document: ten fictitious interviews in European capitals in
+July 2023, with longitude, latitude and interview date.
+
+The weather and climate data are downloaded by `gxc` from:
+
+- the Copernicus Climate Data Store: ERA5-Land daily statistics
+  ([doi:10.24381/cds.e9c9c792](https://doi.org/10.24381/cds.e9c9c792)),
+  ERA5-Land hourly data, read from ECMWF's cloud-optimised store
+  ([doi:10.24381/cds.e2161bac](https://doi.org/10.24381/cds.e2161bac)),
+  ERA5 daily statistics on single levels
+  ([doi:10.24381/cds.adbb2d47](https://doi.org/10.24381/cds.adbb2d47)),
+  and the monthly means of both
+  ([doi:10.24381/cds.68d2bb30](https://doi.org/10.24381/cds.68d2bb30),
+  [doi:10.24381/cds.f17050d7](https://doi.org/10.24381/cds.f17050d7));
+- the [DWD open data server](https://opendata.dwd.de/climate_environment/CDC/):
+  HYRAS daily grids and monthly grids for Germany.
+
+## Output Data
+
+The output is the input object with additional columns (for `sf`) or
+layers (for `SpatRaster`):
+
+| Column | Content |
+|---|---|
+| `.study` | value of the indicator in the focal period |
+| `.baseline` | reference value from the baseline period |
+| `.result` | comparison of focal period and baseline, e.g. the deviation |
+| `.unit`, `.result_unit` | units of `.study` and `.result` |
+| `.source` | citation of the dataset |
+
+Further columns document all settings (`.time_span`, `.baseline_years`,
+`.buffer` etc.), so results with different settings can be combined.
+
+The [example output](methodshub/example_output.csv) is the result of the
+example below.
+
+## Hardware Requirements
+
+`gxc` runs on an ordinary laptop. Downloads are cached on disk; long
+baselines for large areas may need several gigabytes. For large datasets,
+extraction can run in parallel with the
+[`future`](https://future.futureverse.org/) framework.
+
+## Environment Setup
+
+Install R (version 4.1 or later). To keep the package versions of this
+project separate from your other R projects, you can use a project library
+with [renv](https://rstudio.github.io/renv/). Then install the package from
+GitHub:
+
+```{r}
+#| eval: false
+# install.packages("remotes")
+remotes::install_github("denabel/gxc")
+```
+
+The experimental ARCO catalogue used in the example additionally needs:
+
+```{r}
+#| eval: false
+install.packages(c("curl", "blosc", "jsonlite"))
+```
+
+Data from the Copernicus Climate Data Store require a free account at the
+[Climate Data Store](https://cds.climate.copernicus.eu/). Accept the
+licence of the datasets you want to use on their download pages and store
+your personal API key, shown on your profile page, once:
+
+```{r}
+#| eval: false
+gxc::set_api_key("ecmwfr")
+```
+
+Data of the German Weather Service need no registration.
+
+## How to Use
+
+### Quick start without registration
+
+The DWD data for Germany need no account, so this example runs right
+away. It adds the daily mean temperature on the day of each interview:
+
+```{r}
+library(gxc)
+library(sf)
+
+survey <- 
+  data.frame(
+    id   = 1:3,
+    lon  = c(6.96, 13.40, 11.58),
+    lat  = c(50.94, 52.52, 48.14),
+    date = as.Date(c("2023-07-10", "2023-07-15", "2023-08-01"))
+  ) |> 
+  sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
+
+survey
+
+quick_result <- 
+  gxc::link_daily(
+    survey,
+    indicator = "air_temperature_mean",
+    catalogue = "dwd-hyras-daily"
+  )
+
+quick_result
+```
+
+### Temperature anomalies across Europe
+
+This example uses ERA5-Land worldwide data and needs the API key (see
+Environment Setup). How much warmer than usual were the 30 days before
+each interview, compared with the same days in 1961 to 1990?
+
+```{r}
+european_cities <- 
+  data.frame(
+    id   = 1:10,
+    city = 
+      c(
+        "Berlin", "Paris", "Madrid", "Rome", "Warsaw", "Vienna", "Stockholm",
+        "Athens", "Dublin", "Lisbon"
+      ),
+    lon  = 
+      c(13.40, 2.35, -3.70, 12.50, 21.01, 16.37, 18.07, 23.73, -6.26, -9.14),
+    lat  = 
+      c(52.52, 48.86, 40.42, 41.90, 52.23, 48.21, 59.33, 37.98, 53.35, 38.72),
+    date = 
+      as.Date(
+        c(
+          "2023-07-03", "2023-07-05", "2023-07-08", "2023-07-10", "2023-07-12",
+          "2023-07-15", "2023-07-18", "2023-07-20", "2023-07-24", "2023-07-28"
+        )
+      )
+  ) |> 
+  sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
+
+european_cities
+```
+
+```{r}
+#| eval: false
+result_cities <- 
+  gxc::link_daily(
+    european_cities,
+    indicator = "2m_temperature",
+    catalogue = "arco-era5-land-daily",
+    time_span = 30,
+    baseline  = c("1961", "1990")
+  )
+
+result_cities
+```
+
+```{r}
+#| echo: false
+# The code above needs an API key; its stored result is shown instead
+# (created with methodshub/make_example_output.R)
+example_output <- read.csv("methodshub/example_output.csv")
+example_output$date <- as.Date(example_output$date)
+example_output
+```
+
+`.study` is the mean temperature of the interview day and the 30 days
+before it, `.baseline` the mean of the same calendar days in 1961 to 1990
+and `.result` their difference, in Kelvin. The catalogue
+`"arco-era5-land-daily"` reads the data directly from ECMWF's cloud
+storage; the standard catalogue `"derived-era5-land-daily-statistics"`
+gives the same values but passes through the request queue of the Climate
+Data Store, which can take hours for long baselines.
+
+Typical variations:
+
+```{r}
+#| eval: false
+# Number of days with a daily maximum above the 90th percentile of 1961-1990
+gxc::link_daily(
+  european_cities, 
+  indicator = "2m_temperature",
+  catalogue = "arco-era5-land-daily",
+  statistic = "daily_maximum",
+  time_span = 30,
+  baseline = c("1961", "1990"), 
+  baseline_fun = "p90",
+  stat_wrangling = "count_above"
+)
+
+# Precipitation of the last complete summer, averaged within 20 km
+gxc::link_monthly( 
+  european_cities, 
+  indicator = "total_precipitation",
+  catalogue = "reanalysis-era5-land-monthly-means", 
+  months = c(6, 7, 8),
+  buffer = 20000
+)
+```
+
+The package vignettes explain all options: `vignette("gxc")` for a first
+overview, `vignette("choosing-data")` for indicators and catalogues and
+`vignette("time-windows-and-baselines")` for focal periods and baselines.
+
+## Technical Details
+
+Linking an observation to an indicator runs in four steps:
+
+1. **Time window.** From the observation's date, `gxc` derives the days
+   (or months) to use: the date itself, a window before it (`time_span`,
+   optionally shifted back with `time_lag`) or the most recent complete
+   set of calendar months before it (`months`).
+   (Source: [`prepare.R`](R/prepare.R))
+2. **Data retrieval.** `gxc` determines the area covering all
+   observations and downloads the needed days once for this area. Data
+   from the Climate Data Store are requested via
+   [`ecmwfr`](https://github.com/bluegreen-labs/ecmwfr); for the ARCO
+   catalogue, hourly data are read directly from ECMWF's cloud storage and
+   aggregated to daily values; DWD data are downloaded from the open data
+   server. Downloaded data are cached and reused.
+   (Source: [`requests.R`](R/requests.R), [`arco.R`](R/arco.R),
+   [`stash.R`](R/stash.R))
+3. **Extraction.** For points, the value of the grid cell containing the
+   location is used. For polygons and buffers, the values of all grid
+   cells are averaged, weighted by the share of each cell covered.
+   Values of several days are summarised with `study_fun` (default: mean).
+   (Source: [`extract.R`](R/extract.R))
+4. **Baseline comparison.** If a baseline is requested, the same calendar
+   days are extracted for every year of the reference period and
+   summarised with `baseline_fun` (default: mean). The focal period is
+   then compared with this reference value according to `stat_wrangling`:
+   as a difference, as a z-score, or as the number of days above or below
+   the reference value. (Source: [`baseline.R`](R/baseline.R))
+
+Values from the ARCO catalogue were validated against the Climate Data
+Store: daily values agree with `"derived-era5-land-daily-statistics"` up
+to floating-point precision, and their monthly averages with
+`"reanalysis-era5-land-monthly-means"`.
+
+The source code is available on [GitHub](https://github.com/denabel/gxc).
+
+## References
+
+- Abel, D., Jünger, S., & Lieth, J. (2026). gxc: Easy Access to Earth
+  Observation Data. R package. <https://github.com/denabel/gxc>,
+  [doi:10.5281/zenodo.15041278](https://doi.org/10.5281/zenodo.15041278).
+- Hersbach, H. et al. (2020). The ERA5 global reanalysis. *Quarterly
+  Journal of the Royal Meteorological Society*, 146(730), 1999–2049.
+  [doi:10.1002/qj.3803](https://doi.org/10.1002/qj.3803).
+- Muñoz-Sabater, J. et al. (2021). ERA5-Land: a state-of-the-art global
+  reanalysis dataset for land applications. *Earth System Science Data*,
+  13, 4349–4383.
+  [doi:10.5194/essd-13-4349-2021](https://doi.org/10.5194/essd-13-4349-2021).
+
+## Acknowledgements
+
+`gxc` builds on [`ecmwfr`](https://github.com/bluegreen-labs/ecmwfr),
+[`terra`](https://rspatial.github.io/terra/), [`sf`](https://r-spatial.github.io/sf/)
+and [`exactextractr`](https://isciences.gitlab.io/exactextractr/). We thank
+their authors.
+
+## Disclaimer
+
+Use of ERA5 data requires an account with the
+[European Centre for Medium-Range Weather Forecasts](https://www.ecmwf.int/)
+and is subject to the terms of use of the
+[Copernicus Climate Data Store](https://cds.climate.copernicus.eu/). DWD
+data are provided under the
+[GeoNutzV](https://www.dwd.de/DE/service/copyright/copyright_node.html)
+open data licence. The example data are fictitious.
+
+## Contact Details
+
+Dennis Abel (<dennis.abel@gesis.org>), Stefan Jünger
+(<stefan.juenger@gesis.org>) and Jonas Lieth
+(<jonas.lieth@gesis.org>). For bugs and questions, please open an
+[issue](https://github.com/denabel/gxc/issues).

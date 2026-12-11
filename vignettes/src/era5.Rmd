@@ -1,0 +1,181 @@
+---
+title: "ERA5 and ERA5-Land via the Climate Data Store"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{ERA5 and ERA5-Land via the Climate Data Store}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+  
+```{r, include = FALSE}
+# Source of a precomputed vignette: run vignettes/src/precompile.R
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE)
+
+# Calls write to a local cache via `path = "..."`. The displayed code shows
+# a generic path instead of the local one.
+generic_path <- function(x) {
+  x <- paste(x, collapse = "\n")
+  x <- gsub('\\bpath\\s*=\\s*"[^"]*"', 'path = "path/to/cache"', x, perl = TRUE)
+  gsub("(Storage path: )[^\n]*", "\\1'path/to/cache'", x, perl = TRUE)
+}
+for (hook in c("source", "output", "message")) {
+  local({
+    default <- knitr::knit_hooks$get(hook)
+    knitr::knit_hooks$set(setNames(list(function(x, options) {
+      default(generic_path(x), options)
+    }), hook))
+  })
+}
+```
+  
+ERA5 is a reanalysis by the European Centre for Medium-Range Weather
+Forecasts (ECMWF): a weather model combined with past observations from
+stations, satellites, balloons and ships reconstructs the weather of the
+whole planet for every hour since 1940. ERA5-Land is a more detailed
+version for land areas, starting in 1950. Both are distributed through the
+Copernicus Climate Data Store (CDS).
+  
+## Catalogues
+  
+| Catalogue | Data | Time step | Grid cell | Region |
+|---|---|---|---|---|
+| `derived-era5-land-daily-statistics` | ERA5-Land | day | ~9 km | land |
+| `derived-era5-single-levels-daily-statistics` | ERA5 | day | ~28 km | worldwide, incl. sea |
+| `reanalysis-era5-land-monthly-means` | ERA5-Land | month | ~9 km | land |
+| `reanalysis-era5-single-levels-monthly-means` | ERA5 | month | ~28 km | worldwide, incl. sea |
+  
+`derived-era5-land-daily-statistics` and
+`reanalysis-era5-land-monthly-means` are the defaults of `link_daily()` and
+`link_monthly()`. The available indicators differ between catalogues; for
+example, daily precipitation is only available from ERA5, or from ERA5-Land
+via the ARCO catalogue (`vignette("arco")`). `lookup()` shows the details:
+  
+```{r}
+library(gxc)
+
+gxc::lookup("total_precipitation")
+```
+
+## Account and API key
+
+Create a free account at the
+[Climate Data Store](https://cds.climate.copernicus.eu/), accept the
+licence of each dataset you want to use on its download page, and store
+your personal API key (shown on your CDS profile page) once:
+
+```{r, eval = FALSE}
+gxc::set_api_key("ecmwfr")
+```
+
+The key is stored in your system's key ring and used automatically.
+
+## Download times and caching
+
+Every request to the CDS waits in a queue shared by all users. Depending on
+the load, a single request can wait from a few minutes up to an hour or
+more. `gxc` splits requests into one job per month, submits them in
+parallel and keeps every downloaded file in a cache, so repeated calls
+with the same data are fast. Interrupted downloads continue where they
+stopped. For daily ERA5-Land data, the ARCO catalogue avoids the queue
+entirely (see `vignette("arco")`).
+
+## Example data
+
+```{r}
+library(sf)
+
+survey <- 
+  data.frame(
+    id   = 1:4,
+    lon  = c(6.96, 2.35, -9.14, 4.00),
+    lat  = c(50.94, 48.86, 38.72, 55.50), # the last point is in the open North Sea
+    date = as.Date(c("2023-07-10", "2023-07-15", "2023-07-20", "2023-07-25"))
+  ) |> 
+  sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
+
+survey
+```
+
+The examples below keep downloaded files in a cache folder set with
+`path`; replace `"path/to/cache"` with a folder of your choice, or leave
+out `path` to use the default cache directory.
+
+## Daily data
+
+`gxc::link_daily()` uses the CDS daily statistics catalogues. The `statistic`
+argument decides how the 24 hourly values of a day are combined:
+`"daily_mean"` (default), `"daily_maximum"`, `"daily_minimum"` or, for
+accumulated quantities such as precipitation, `"daily_sum"`.
+
+```{r}
+result_daily_1 <- 
+  gxc::link_daily(
+    survey, 
+    indicator = "2m_temperature",
+    catalogue = "derived-era5-land-daily-statistics",
+    statistic = "daily_maximum", 
+    path = "../gxc_test/vignettes"
+  )
+
+result_daily_1
+```
+
+The point in the North Sea has no value, because ERA5-Land covers land
+only. The ERA5 catalogue also covers the sea:
+
+```{r}
+result_daily_2 <- 
+  gxc::link_daily(
+    survey, 
+    indicator = "2m_temperature",
+    catalogue = "derived-era5-single-levels-daily-statistics",
+    statistic = "daily_maximum", 
+    path = "../gxc_test/vignettes"
+  )
+
+result_daily_2
+```
+
+### Time zones
+
+By default, days run from 00:00 to 24:00 UTC. In Germany, this shifts the
+day by one hour in winter and two hours in summer compared with local
+time. For daily maxima and minima of temperature this hardly matters, but
+for daily means and especially for daily precipitation totals, rain
+shortly before or after midnight can be assigned to the neighbouring day.
+The effect grows with the distance from Greenwich: on the US West Coast, a
+UTC day starts at 4 pm local time. Set `time_zone` to use local days,
+e.g. `time_zone = "utc+01:00"` for Central European Time. The offset is
+fixed; daylight saving time is not taken into account.
+
+## Monthly data
+
+`gxc::link_monthly()` uses the CDS monthly means. Accumulated quantities such as
+precipitation are given as mean daily totals (`m/day`).
+
+```{r}
+result_monthly <- 
+  gxc::link_monthly(
+    survey, 
+    indicator = "2m_temperature", 
+    verbose = TRUE, 
+    path = "../gxc_test/vignettes"
+  )
+
+result_monthly
+```
+
+With `by_hour`, monthly means of a single hour of the day are used instead,
+e.g. `by_hour = "12:00"` for the mean temperature at noon.
+
+The monthly ERA5-Land means of accumulated quantities published by ECMWF
+are incorrect for September 2022 to February 2024. `gxc` therefore
+requests these quantities from the corrected product recommended by
+ECMWF, for all months.
+
+## Further reading
+
+- `vignette("time-windows-and-baselines")` for time windows and baselines
+- `vignette("arco")` for faster access to daily ERA5-Land data
+- [ERA5 documentation](https://confluence.ecmwf.int/display/CKB/ERA5%3A+data+documentation)
+and [ERA5-Land documentation](https://confluence.ecmwf.int/display/CKB/ERA5-Land%3A+data+documentation)

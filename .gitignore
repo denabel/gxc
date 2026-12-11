@@ -3,3 +3,12 @@
 .RData
 .Ruserdata
 inst/doc
+.positai
+/tests/testthat/fixtures_*
+.vscode
+vignettes/src/*.html
+vignettes/src/figures/
+vignettes/src/*_cache/
+vignettes/src/*_files/
+vignettes/gxc_test/
+/Meta/

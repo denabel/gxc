@@ -1,0 +1,501 @@
+---
+title: "Time windows and baselines"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Time windows and baselines}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+
+
+A single temperature value on the day of an interview says little on its
+own. Was it unusually warm for the season and the place? Did the
+respondent experience a long heat spell before the interview? `gxc`
+answers such questions with two building blocks:
+
+1. a **study window**: the days (or months) before each observation that
+   you want to describe, and
+2. a **baseline**: the same calendar days in a reference period, used to
+   judge whether the study window was unusual.
+
+This vignette explains the arguments that control both. The examples use a
+small set of survey observations and the `"arco-era5-land-daily"`
+catalogue, which reads long baselines quickly. Any other daily catalogue
+works the same way. The examples keep downloaded files in a cache folder set with `path`;
+replace `"path/to/cache"` with a folder of your choice, or leave out `path`
+to use the default cache directory.
+
+
+``` r
+library(gxc)
+library(sf)
+
+survey <- 
+  data.frame(
+    id   = 1:3,
+    lon  = c(6.96, 13.40, 11.58),
+    lat  = c(50.94, 52.52, 48.14),
+    date = as.Date(c("2023-07-10", "2023-07-15", "2023-08-01"))
+  ) |> 
+  sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
+
+survey
+#> Simple feature collection with 3 features and 2 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#>   id       date            geometry
+#> 1  1 2023-07-10  POINT (6.96 50.94)
+#> 2  2 2023-07-15  POINT (13.4 52.52)
+#> 3  3 2023-08-01 POINT (11.58 48.14)
+```
+
+
+## The study window
+
+### `time_span`: how many days to look back
+
+By default (`time_span = 0`), only the day of the observation is used.
+With `time_span = n`, the window covers the day of the observation and the
+`n` days before it, that is `n + 1` days in total.
+
+
+``` r
+# Mean temperature over the observation day and the 30 days before
+result_span <- 
+  gxc::link_daily(
+    survey, 
+    indicator = "2m_temperature", 
+    catalogue = "arco-era5-land-daily",
+    time_span = 30, 
+    path = "path/to/cache"
+  )
+
+result_span
+#> Simple feature collection with 3 features and 18 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 3 × 19
+#>      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun
+#>   <int> <date>      <dbl>     <dbl>   <dbl> <chr>          <chr> <chr>       <chr>      <chr>        <chr>      <chr>        
+#> 1     1 2023-07-10   294.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         mean       <NA>         
+#> 2     2 2023-07-15   294.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         mean       <NA>         
+#> 3     3 2023-08-01   293.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         mean       <NA>         
+#> # ℹ 7 more variables: .baseline_years <chr>, .time_span <dbl>, .time_lag <dbl>, .buffer <dbl>, .downsample_factor <dbl>,
+#> #   .source <chr>, geometry <POINT [°]>
+```
+
+For the interview on 10 July 2023, the window runs from 9 June to 10 July.
+Temperatures from ERA5 are in Kelvin; subtract 273.15 for degrees Celsius.
+
+### `time_lag`: shifting the window back
+
+`time_lag` moves the end of the window back in time before `time_span` is
+applied, for example to exclude the most recent days:
+
+
+``` r
+# The 7 days ending one week before the observation
+result_span_and_lag <- 
+  gxc::link_daily(
+    survey, 
+    indicator = "2m_temperature", 
+    catalogue = "arco-era5-land-daily",
+    time_span = 6, 
+    time_lag = 7, 
+    path = "path/to/cache"
+  )
+
+result_span_and_lag
+#> Simple feature collection with 3 features and 18 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 3 × 19
+#>      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun
+#>   <int> <date>      <dbl>     <dbl>   <dbl> <chr>          <chr> <chr>       <chr>      <chr>        <chr>      <chr>        
+#> 1     1 2023-07-10   291.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         mean       <NA>         
+#> 2     2 2023-07-15   293.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         mean       <NA>         
+#> 3     3 2023-08-01   292.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         mean       <NA>         
+#> # ℹ 7 more variables: .baseline_years <chr>, .time_span <dbl>, .time_lag <dbl>, .buffer <dbl>, .downsample_factor <dbl>,
+#> #   .source <chr>, geometry <POINT [°]>
+```
+
+For the interview on 10 July 2023, the window runs from 27 June to 3 July.
+
+### `months`: a fixed season instead of a rolling window
+
+Instead of a rolling window, `months` selects all days of whole calendar months, for
+example a summer:
+
+
+``` r
+result_month <- 
+  gxc::link_daily(
+    survey, 
+    indicator = "2m_temperature", 
+    catalogue = "arco-era5-land-daily",
+    months = c(6, 7, 8), 
+    path = "path/to/cache"
+  )
+
+result_month
+#> Simple feature collection with 3 features and 19 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 3 × 20
+#>      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun
+#>   <int> <date>      <dbl>     <dbl>   <dbl> <chr>          <chr> <chr>       <chr>      <chr>        <chr>      <chr>        
+#> 1     1 2023-07-10   293.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         mean       <NA>         
+#> 2     2 2023-07-15   294.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         mean       <NA>         
+#> 3     3 2023-08-01   292.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         mean       <NA>         
+#> # ℹ 8 more variables: .baseline_years <chr>, .time_span <int>, .months <chr>, .time_lag <dbl>, .buffer <dbl>,
+#> #   .downsample_factor <dbl>, .source <chr>, geometry <POINT [°]>
+```
+
+`gxc` always uses the most recent complete season before the observation:
+the selected months must end before the month of the observation starts.
+In the example, the summer of 2023 is not yet complete for any of the
+observations, so `gxc` uses June to August 2022. For an interview in
+September 2023, it would use June to August 2023. Seasons across the turn
+of the year work as well: `months = c(12, 1, 2)` covers December and the
+following January and February, so an interview in March 2023 is linked to
+December 2022 to February 2023.
+
+`months` and `time_span` cannot be combined.
+
+### `study_fun`: summarizing the window
+
+When the window covers more than one day, `study_fun` decides how the daily
+values are combined into one value per observation, stored in `.study`. The
+default is the mean. Other options are `"median"`, `"min"`, `"max"`,
+`"sd"` and the percentiles `"p05"`, `"p10"`, `"p20"`, `"p80"`, `"p90"` and
+`"p95"`.
+
+
+``` r
+# Hottest day in the 30 days before the observation
+result_day_max <- 
+  gxc::link_daily(
+    survey, 
+    indicator = "2m_temperature", 
+    catalogue = "arco-era5-land-daily",
+    statistic = "daily_maximum",
+    time_span = 30,
+    study_fun = "max", 
+    path = "path/to/cache"
+  )
+
+result_day_max
+#> Simple feature collection with 3 features and 18 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 3 × 19
+#>      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun
+#>   <int> <date>      <dbl>     <dbl>   <dbl> <chr>          <chr> <chr>       <chr>      <chr>        <chr>      <chr>        
+#> 1     1 2023-07-10   298.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         max        <NA>         
+#> 2     2 2023-07-15   298.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         max        <NA>         
+#> 3     3 2023-08-01   298.        NA      NA 2m_temperature K     0.1° x 0.1° days       <NA>         max        <NA>         
+#> # ℹ 7 more variables: .baseline_years <chr>, .time_span <dbl>, .time_lag <dbl>, .buffer <dbl>, .downsample_factor <dbl>,
+#> #   .source <chr>, geometry <POINT [°]>
+```
+
+Note the difference to `statistic`: `statistic` decides how the *hours of
+one day* are combined (daily mean, maximum, minimum or sum, see
+`vignette("choosing-data")`), `study_fun` how the *days of the window* are
+combined.
+
+## The baseline
+
+### `baseline`: the reference period
+
+`baseline` takes a start and an end year. For every observation, `gxc`
+collects the **same calendar days** as in its study window from each year of
+this period. For the interview on 10 July 2023 with `time_span = 30` and
+`baseline = c("1961", "1990")`, the baseline consists of 9 June to 10 July
+of each year from 1961 to 1990, that is 30 x 32 = 960 daily values. Both
+years are included. A 29 February in the study window is skipped in years
+without one.
+
+
+``` r
+result_baseline <- 
+  gxc::link_daily(
+    survey, 
+    indicator = "2m_temperature", 
+    catalogue = "arco-era5-land-daily",
+    time_span = 30,
+    baseline = c("1961", "1990"),
+    path = "path/to/cache"
+  )
+
+result_baseline
+#> Simple feature collection with 3 features and 18 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 3 × 19
+#>      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun
+#>   <int> <date>      <dbl>     <dbl>   <dbl> <chr>          <chr> <chr>       <chr>      <chr>        <chr>      <chr>        
+#> 1     1 2023-07-10   294.      290.    4.33 2m_temperature K     0.1° x 0.1° days       K            mean       mean         
+#> 2     2 2023-07-15   294.      291.    3.20 2m_temperature K     0.1° x 0.1° days       K            mean       mean         
+#> 3     3 2023-08-01   293.      290.    2.98 2m_temperature K     0.1° x 0.1° days       K            mean       mean         
+#> # ℹ 7 more variables: .baseline_years <chr>, .time_span <dbl>, .time_lag <dbl>, .buffer <dbl>, .downsample_factor <dbl>,
+#> #   .source <chr>, geometry <POINT [°]>
+```
+
+You can use other baselines as well. For example, the period 1961 to 1990 is the current standard reference period of the
+World Meteorological Organization. Long baselines mean large downloads;
+with the `"arco-era5-land-daily"` catalogue they are much faster than
+through the request queue of the Copernicus Climate Data Store.
+
+### `baseline_fun`: the reference value
+
+`baseline_fun` combines all baseline values into one reference value per
+observation, stored in `.baseline`. It accepts the same options as
+`study_fun`. The default is the mean. Percentiles are useful to define
+thresholds for extremes, for example `"p90"`, the value exceeded on only
+10% of the baseline days.
+
+## Comparing study window and baseline
+
+`stat_wrangling` decides how the study window is compared with the
+reference value. The result is stored in `.result`, its unit in
+`.result_unit`.
+
+| `stat_wrangling` | `.result` | Unit |
+|---|---|---|
+| `"deviation"` (default) | `.study - .baseline` | unit of the indicator |
+| `"sd_deviation"` | `(.study - .baseline) / sd`, with `sd` the standard deviation of all baseline values | standard deviations |
+| `"count_above"` | number of days in the study window above `.baseline` | days |
+| `"count_below"` | number of days in the study window below `.baseline` | days |
+
+Two points are worth keeping in mind:
+
+- `"count_above"` and `"count_below"` count single days, so they need a
+  window of more than one day (`time_span > 0` or `months`).
+- For `"sd_deviation"`, the standard deviation is computed from all
+  baseline days, that is from the day-to-day variation. If `.study` is the
+  mean of a long window, it varies less than single days, so the resulting
+  values tend to be small.
+
+## Recipes
+
+**Temperature anomaly.** How much warmer than usual were the 30 days before
+the interview? This is the baseline example above: `.result` is the
+difference in Kelvin.
+
+**Hot days.** On how many of the 30 days before the interview was the
+daily maximum temperature above the 90th percentile of the same days in
+1991 to 2020?
+
+
+``` r
+result_hot_count <- 
+  gxc::link_daily(
+    survey, 
+    indicator = "2m_temperature", 
+    catalogue = "arco-era5-land-daily",
+    statistic = "daily_maximum", 
+    time_span = 30,
+    baseline = c("1991", "2020"), 
+    baseline_fun = "p90",
+    stat_wrangling = "count_above", 
+    path = "path/to/cache"
+  )
+
+result_hot_count
+#> Simple feature collection with 3 features and 18 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 3 × 19
+#>      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun
+#>   <int> <date>      <dbl>     <dbl>   <int> <chr>          <chr> <chr>       <chr>      <chr>        <chr>      <chr>        
+#> 1     1 2023-07-10   298.      300.       8 2m_temperature K     0.1° x 0.1° days       days         mean       p90          
+#> 2     2 2023-07-15   298.      301.       8 2m_temperature K     0.1° x 0.1° days       days         mean       p90          
+#> 3     3 2023-08-01   298.      301.       4 2m_temperature K     0.1° x 0.1° days       days         mean       p90          
+#> # ℹ 7 more variables: .baseline_years <chr>, .time_span <dbl>, .time_lag <dbl>, .buffer <dbl>, .downsample_factor <dbl>,
+#> #   .source <chr>, geometry <POINT [°]>
+```
+
+**Dry summer.** Was the last complete summer drier than usual? For daily
+precipitation totals, use `statistic = "daily_sum"`:
+
+
+``` r
+result_dry_summer <- 
+  gxc::link_daily(
+    survey, 
+    indicator = "total_precipitation", 
+    catalogue = "arco-era5-land-daily",
+    statistic = "daily_sum", 
+    months = c(6, 7, 8),
+    baseline = c("1991", "2020"), 
+    baseline_fun = "p10",
+    stat_wrangling = "count_below", 
+    path = "path/to/cache"
+  )
+
+result_dry_summer
+#> Simple feature collection with 3 features and 19 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 3 × 20
+#>      id date        .study   .baseline .result .indicator   .unit .resolution .time_unit .result_unit .study_fun .baseline_fun
+#>   <int> <date>       <dbl>       <dbl>   <int> <chr>        <chr> <chr>       <chr>      <chr>        <chr>      <chr>        
+#> 1     1 2023-07-10 0.00174 0.00000128       24 total_preci… m/day 0.1° x 0.1° days       days         mean       p10          
+#> 2     2 2023-07-15 0.00168 0.000000870      16 total_preci… m/day 0.1° x 0.1° days       days         mean       p10          
+#> 3     3 2023-08-01 0.00373 0.00000130       17 total_preci… m/day 0.1° x 0.1° days       days         mean       p10          
+#> # ℹ 8 more variables: .baseline_years <chr>, .time_span <int>, .months <chr>, .time_lag <dbl>, .buffer <dbl>,
+#> #   .downsample_factor <dbl>, .source <chr>, geometry <POINT [°]>
+```
+
+## Several comparisons at once
+
+`baseline_fun` and `stat_wrangling` also accept lists. Elements are paired
+by position, and a list of length 1 is recycled. The data are downloaded
+and extracted only once, which is much faster than separate calls. The
+result is a named list with one element per combination:
+
+
+``` r
+result_comparisons <- 
+  gxc::link_daily(
+    survey, 
+    indicator = "2m_temperature", 
+    catalogue = "arco-era5-land-daily",
+    time_span = 30, 
+    baseline = c("1991", "2020"),
+    baseline_fun   = list("mean", "p90"),
+    stat_wrangling = list("deviation", "count_above"),
+    path = "path/to/cache"
+  )
+
+names(result_comparisons)
+#> [1] "mean_deviation"  "p90_count_above"
+
+result_comparisons$mean_deviation
+#> Simple feature collection with 3 features and 18 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 3 × 19
+#>      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun
+#>   <int> <date>      <dbl>     <dbl>   <dbl> <chr>          <chr> <chr>       <chr>      <chr>        <chr>      <chr>        
+#> 1     1 2023-07-10   294.      291.    3.25 2m_temperature K     0.1° x 0.1° days       K            mean       mean         
+#> 2     2 2023-07-15   294.      291.    2.24 2m_temperature K     0.1° x 0.1° days       K            mean       mean         
+#> 3     3 2023-08-01   293.      291.    1.74 2m_temperature K     0.1° x 0.1° days       K            mean       mean         
+#> # ℹ 7 more variables: .baseline_years <chr>, .time_span <dbl>, .time_lag <dbl>, .buffer <dbl>, .downsample_factor <dbl>,
+#> #   .source <chr>, geometry <POINT [°]>
+
+result_comparisons$p90_count_above
+#> Simple feature collection with 3 features and 18 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 3 × 19
+#>      id date       .study .baseline .result .indicator     .unit .resolution .time_unit .result_unit .study_fun .baseline_fun
+#>   <int> <date>      <dbl>     <dbl>   <int> <chr>          <chr> <chr>       <chr>      <chr>        <chr>      <chr>        
+#> 1     1 2023-07-10   294.      295.      14 2m_temperature K     0.1° x 0.1° days       days         mean       p90          
+#> 2     2 2023-07-15   294.      296.       8 2m_temperature K     0.1° x 0.1° days       days         mean       p90          
+#> 3     3 2023-08-01   293.      295.       6 2m_temperature K     0.1° x 0.1° days       days         mean       p90          
+#> # ℹ 7 more variables: .baseline_years <chr>, .time_span <dbl>, .time_lag <dbl>, .buffer <dbl>, .downsample_factor <dbl>,
+#> #   .source <chr>, geometry <POINT [°]>
+```
+
+To add several indicators or windows to the same data, use `prefix`, which
+is appended to the names of the output columns:
+
+
+``` r
+result_prefix <- 
+  survey |>
+  gxc::link_daily(
+    indicator = "2m_temperature", 
+    catalogue = "arco-era5-land-daily",
+    time_span = 6,
+    baseline = c("1991", "2020"), 
+    prefix = "temp_7d", 
+    verbose = FALSE, 
+    path = "path/to/cache"
+  ) |>
+  gxc::link_daily(
+    indicator = "2m_temperature", 
+    catalogue = arco, 
+    time_span = 29,
+    baseline = c("1991", "2020"), 
+    prefix = "temp_30d", 
+    verbose = FALSE, path = "path/to/cache"
+  )
+#> Error:
+#> ! Objekt 'arco' nicht gefunden
+
+result_prefix |> 
+  dplyr::select(id, .result_temp_7d, .result_temp_30d)
+#> Error:
+#> ! Objekt 'result_prefix' nicht gefunden
+```
+
+## Monthly data
+
+`link_monthly()` works the same way at monthly resolution: `time_span` and
+`time_lag` count months instead of days, and `months` selects calendar
+months. `"count_above"` and `"count_below"` then count months.
+
+The example uses the monthly grids of the German Weather Service, which
+need no registration:
+
+
+``` r
+# Mean of the observation month and the 2 months before, compared with
+# the same months in 1991-2020
+result_monthly <- 
+  link_monthly(
+    survey, 
+    indicator = "air_temperature_mean",
+    catalogue = "dwd-monthly", 
+    time_span = 2,
+    baseline = c("1991", "2020"), 
+    verbose = FALSE, 
+    path = "path/to/cache"
+  )
+
+result_monthly
+#> Simple feature collection with 3 features and 18 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 6.96 ymin: 48.14 xmax: 13.4 ymax: 52.52
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 3 × 19
+#>      id date       .study .baseline .result .indicator      .unit .resolution .time_unit .result_unit .study_fun .baseline_fun
+#>   <int> <date>      <dbl>     <dbl>   <dbl> <chr>           <chr> <chr>       <chr>      <chr>        <chr>      <chr>        
+#> 1     1 2023-07-10    200      200.   0.433 air_temperatur… degC  1 km x 1 km months     degC         mean       mean         
+#> 2     2 2023-07-15    200      202.  -1.73  air_temperatur… degC  1 km x 1 km months     degC         mean       mean         
+#> 3     3 2023-08-01    207      194.  13.5   air_temperatur… degC  1 km x 1 km months     degC         mean       mean         
+#> # ℹ 7 more variables: .baseline_years <chr>, .time_span <dbl>, .time_lag <dbl>, .buffer <dbl>, .downsample_factor <dbl>,
+#> #   .source <chr>, geometry <POINT [°]>
+```
+
+## Output columns
+
+Besides `.study`, `.baseline`, `.result` and `.result_unit`, every result
+documents the settings used, for example `.study_fun`, `.baseline_fun`,
+`.baseline_years`, `.time_span`, `.months`, `.time_lag` and `.buffer`.
+Results with different settings can therefore be combined with `rbind()`
+without losing track of how each value was computed.
