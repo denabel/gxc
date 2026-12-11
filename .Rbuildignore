@@ -11,3 +11,10 @@
 .vscode
 ^tests/testthat/fixtures$
 ^tests/testthat/setup-fixtures\.R$
+^vignettes/src$
+METHODSHUB.qmd
+^methodshub/
+^binder/
+CITATION.cff
+^doc$
+^Meta$
