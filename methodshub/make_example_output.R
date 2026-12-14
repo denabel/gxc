@@ -20,7 +20,7 @@ european_cities <-
 
 result_cities <-
   link_daily(
-    survey,
+    european_cities,
     indicator = "2m_temperature",
     catalogue = "arco-era5-land-daily",
     time_span = 30,
