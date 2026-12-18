@@ -254,7 +254,24 @@ storage; the standard catalogue `"derived-era5-land-daily-statistics"`
 gives the same values but passes through the request queue of the Climate
 Data Store, which can take hours for long baselines.
 
-Typical variations:
+Without an API key, you can work with the stored result of this example
+instead:
+
+```{r}
+#| eval: false
+result_cities <- read.csv("methodshub/example_output.csv")
+```
+
+### Typical variations
+
+By changing a few arguments of `link_daily()` or `link_monthly()`, the
+example above can answer other research questions. The first variation
+below counts hot days instead of averaging: it uses the daily maximum
+temperature and counts how many of the 30 days
+exceeded the 90th percentile of the same calendar days in 1961 to 1990.
+The second switches to monthly data and a fixed season: it links the mean
+precipitation of the last complete summer (June to August) before each
+individual date, averaged over a 20 km radius around each city.
 
 ```{r}
 #| eval: false
