@@ -3,3 +3,4 @@ libgeos-dev
 libproj-dev
 libudunits2-dev
 libsqlite3-dev
+libsecret-1-0
