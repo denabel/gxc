@@ -1,0 +1,34 @@
+{
+  "title": "_gxc: Easy Access to Earth Observation Data_. R package version 1.0.0",
+  "description": "<p>gxc links social science data, such as geocoded survey responses, to weather and climate data. For each observation, it extracts the value of an indicator at the observation’s location and date, optionally averaged over an area around it and compared with a historical baseline.</p><h3>Funding</h3><p>The development of this R package was supported by GESIS innovation funding (2023–2024), KonsortSWD/NFDI4DSociety (2025–2026), and NFDI4Earth Pilots (2025-2026).</p>",
+  "version": "1.0.0",
+  "upload_type": "software",
+  "access_right": "open",
+  "language": "eng",
+  "creators": [
+    {
+      "name": "Abel, Dennis",
+      "affiliation": "GESIS - Leibniz Institute for the Social Sciences",
+      "orcid": "0000-0001-6220-2511"
+    },
+    {
+      "name": "Juenger, Stefan",
+      "affiliation": "GESIS - Leibniz Institute for the Social Sciences",
+      "orcid": "0000-0001-8100-7957"
+    },
+    {
+      "name": "Lieth, Jonas",
+      "affiliation": "GESIS - Leibniz Institute for the Social Sciences",
+      "orcid": "0000-0002-3451-3176"
+    }
+  ],
+  "license": "mit",
+  "keywords": [
+    "R package",
+    "Earth observation data",
+    "Spatial linking",
+    "Geographical data",
+    "Geodata",
+    "Social sciences"
+  ]
+}
