@@ -134,7 +134,9 @@
 
   fun  <- .arco_daily_fun(statistic)
   init <- switch(fun, max = -Inf, min = Inf, 0)
-  acc  <- matrix(init, n_cell, length(days))
+  # Accumulator in an environment, so the chunk callback can update it
+  st     <- new.env(parent = emptyenv())
+  st$acc <- matrix(init, n_cell, length(days))
 
   tc   <- ti %/% cb[1]
   rc   <- cells$rows %/% cb[2]
@@ -166,17 +168,18 @@
     if (fun %in% c("mean", "sum")) {
       s  <- rowsum(t(m), d)
       dd <- as.integer(rownames(s))
-      acc[out_cell, dd] <<- acc[out_cell, dd] + t(s)
+      st$acc[out_cell, dd] <- st$acc[out_cell, dd] + t(s)
     } else {
       agg <- if (fun == "max") pmax else pmin
       for (dd in unique(d)) {
         part <- apply(m[, d == dd, drop = FALSE], 1, fun)
-        acc[out_cell, dd] <<- agg(acc[out_cell, dd], part)
+        st$acc[out_cell, dd] <- agg(st$acc[out_cell, dd], part)
       }
     }
   }
 
   .arco_fetch(urls, add_chunk)
+  acc <- st$acc
   if (fun == "mean") acc <- acc / 24
 
   lat_out <- meta$lat[rows_out + 1]
@@ -224,15 +227,21 @@
   todo <- seq_along(urls)
 
   for (attempt in seq_len(attempts)) {
-    failed  <- integer(0)
-    reasons <- character(0)
-    pool    <- curl::new_pool(total_con = .arco_max_con, host_con = .arco_max_con)
-    queue   <- todo
+    st         <- new.env(parent = emptyenv())
+    st$failed  <- integer(0)
+    st$reasons <- character(0)
+    st$queue   <- todo
+    pool       <- curl::new_pool(total_con = .arco_max_con, host_con = .arco_max_con)
+
+    on_fail <- function(ii, reason) {
+      st$failed  <- c(st$failed, ii)
+      st$reasons <- c(st$reasons, reason)
+    }
 
     add_next <- function() {
-      if (length(queue) == 0) return(invisible())
-      ii    <- queue[1]
-      queue <<- queue[-1]
+      if (length(st$queue) == 0) return(invisible())
+      ii       <- st$queue[1]
+      st$queue <- st$queue[-1]
       h <- curl::new_handle(url = urls[ii], timeout = 300, connecttimeout = 30)
       curl::handle_setheaders(h, Authorization = auth)
       curl::multi_add(
@@ -243,24 +252,23 @@
           } else if (r$status_code == 404) {
             on_chunk(ii, NULL)
           } else {
-            failed  <<- c(failed, ii)
-            reasons <<- c(reasons, paste("HTTP", r$status_code))
+            on_fail(ii, paste("HTTP", r$status_code))
           }
           add_next()
         },
         fail = function(msg) {
-          failed  <<- c(failed, ii)
-          reasons <<- c(reasons, msg)
+          on_fail(ii, msg)
           add_next()
         }
       )
     }
 
-    for (k in seq_len(min(.arco_max_con, length(queue)))) add_next()
+    for (k in seq_len(min(.arco_max_con, length(st$queue)))) add_next()
     curl::multi_run(pool = pool)
 
-    if (length(failed) == 0) return(invisible())
-    todo <- failed
+    if (length(st$failed) == 0) return(invisible())
+    todo    <- st$failed
+    reasons <- st$reasons
     Sys.sleep(2^attempt)
   }
 
@@ -316,15 +324,16 @@
     return(first[1] + seq_len(za$shape) - 1)
   }
 
-  parts <- vector("list", n_chunks)
+  st       <- new.env(parent = emptyenv())
+  st$parts <- vector("list", n_chunks)
 
   .arco_fetch(
     paste0(url, "/", name, "/", seq_len(n_chunks) - 1),
     function(i, content) {
-      parts[[i]] <<- .arco_decode(content, za$dtype, za$chunks, za$compressor)
+      st$parts[[i]] <- .arco_decode(content, za$dtype, za$chunks, za$compressor)
     }
   )
-  unlist(parts)[seq_len(za$shape)]
+  unlist(st$parts)[seq_len(za$shape)]
 }
 
 
